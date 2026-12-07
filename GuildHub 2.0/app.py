@@ -339,6 +339,7 @@ def get_events():
 
 @app.route("/api/events", methods=["POST"])
 @edit_required
+@edit_required
 def create_event():
     data = request.get_json()
 
@@ -724,7 +725,6 @@ def get_members():
             Users.display_name,
             Users.username,
             Users.server_name,
-            Users.image_path,
             GuildRoles.role_name,
             GuildMembers.membership_status,
             GuildMembers.joined_date
@@ -764,7 +764,15 @@ def get_members():
 
 @app.route("/api/members", methods=["POST"])
 @edit_required
+@edit_required
 def create_member():
+    data = request.get_json()
+
+    username = data.get("username")
+    name = data.get("name")
+    server = data.get("server")
+    role = data.get("role", "member")
+    status = data.get("status", "active")
     data = request.get_json()
 
     username = data.get("username")
@@ -830,6 +838,7 @@ def create_member():
         return jsonify({
             "message": "Member created",
             "member_id": member_id
+            "member_id": member_id
         }), 201
 
     except sqlite3.IntegrityError as error:
@@ -844,7 +853,15 @@ def create_member():
 
 @app.route("/api/members/<int:member_id>", methods=["PUT"])
 @edit_required
+@edit_required
 def update_member(member_id):
+    data = request.get_json()
+
+    username = data.get("username")
+    name = data.get("name")
+    server = data.get("server")
+    role = data.get("role")
+    status = data.get("status")
     data = request.get_json()
 
     username = data.get("username")
@@ -903,13 +920,17 @@ def update_member(member_id):
             SET
                 role_id = ?,
                 membership_status = ?
+                role_id = ?,
+                membership_status = ?
             WHERE guild_member_id = ?
             """,
             (
                 role_row["role_id"],
                 status,
+                status,
                 member_id
             )
+        )
         )
 
         connection.commit()
@@ -929,6 +950,7 @@ def update_member(member_id):
         connection.close()
 
 @app.route("/api/members/<int:member_id>", methods=["DELETE"])
+@edit_required
 @edit_required
 def delete_member(member_id):
     connection = get_db()
@@ -1166,6 +1188,7 @@ def get_battle_drills(event_id):
 
 @app.route("/api/events/<int:event_id>", methods=["PUT"])
 @edit_required
+@edit_required
 def update_event(event_id):
     data = request.get_json()
 
@@ -1220,6 +1243,7 @@ def update_event(event_id):
 
 @app.route("/api/events/<int:event_id>", methods=["DELETE"])
 @edit_required
+@edit_required
 def delete_event(event_id):
     connection = get_db()
 
@@ -1256,6 +1280,7 @@ def delete_event(event_id):
 
 @app.route("/api/objectives", methods=["POST"])
 @edit_required
+@edit_required
 def create_objective():
     data = request.get_json()
 
@@ -1291,6 +1316,7 @@ def create_objective():
 
 @app.route("/api/objectives/<int:objective_id>", methods=["PUT"])
 @edit_required
+@edit_required
 def update_objective(objective_id):
     data = request.get_json()
 
@@ -1323,6 +1349,7 @@ def update_objective(objective_id):
 
 @app.route("/api/objectives/<int:objective_id>", methods=["DELETE"])
 @edit_required
+@edit_required
 def delete_objective(objective_id):
     connection = get_db()
 
@@ -1352,4 +1379,5 @@ def members():
     return render_template("Members.html")
 
 if __name__ == "__main__":
+    app.run(debug=True)
     app.run(debug=True)

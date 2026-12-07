@@ -3,117 +3,25 @@ let selectedMember = null;
 let selectedContributionEvent = null;
 let editingMemberId = null;
 
-let activePointData = [
-  { date: "2026-11-01", points: 4200 },
-  { date: "2026-11-08", points: 5600 },
-  { date: "2026-11-15", points: 7100 },
-  { date: "2026-11-22", points: 6800 },
-  { date: "2026-11-29", points: 8300 },
-  { date: "2026-12-06", points: 9700 }
-];
-
-
 const contributionEvents = [
-  {
-    id: "clashfronts",
-    name: "Clashfronts",
-    image: "/static/images/clashfronts.jpg",
-    data: [
-      { date: "2026-11-01", points: 5200 },
-      { date: "2026-11-04", points: 6800 },
-      { date: "2026-11-10", points: 7600 },
-      { date: "2026-11-13", points: 8500 }
-    ]
-  },
-  {
-    id: "guild-duel",
-    name: "Guild Duel",
-    image: "/static/images/guild-duel.jpg",
-    data: [
-      { date: "2026-11-05", points: 4300 },
-      { date: "2026-11-08", points: 5900 },
-      { date: "2026-11-12", points: 6700 }
-    ]
-  },
-  {
-    id: "battle-drills",
-    name: "Battle Drills",
-    image: "/static/images/battle-drills.jpg",
-    data: [
-      { date: "2026-11-02", points: 3000 },
-      { date: "2026-11-03", points: 4100 },
-      { date: "2026-11-09", points: 5300 },
-      { date: "2026-11-10", points: 6200 },
-      { date: "2026-11-16", points: 7500 }
-    ]
-  }
+  { id: "clashfronts", name: "Clashfronts", image: "/static/images/clashfronts.jpg", weeklyPoints: [5200, 6800, 7600, 8500, 9400, 10800] },
+  { id: "guild-duel", name: "Guild Duel", image: "/static/images/guild-duel.jpg", weeklyPoints: [4300, 5900, 6700, 7900, 8600, 9800] },
+  { id: "battle-drills", name: "Battle Drills", image: "/static/images/battle-drills.jpg", weeklyPoints: [3000, 4100, 5300, 6200, 7500, 8900] }
 ];
 
-function formatGraphDate(dateString) {
-  const [year, month, day] = dateString.split("-");
-  return `${month}/${day}`;
+const weeklyActivePoints = [4200, 5600, 7100, 6800, 8300, 9700].map((points, index) => ({
+  week: `Week ${index + 1}`,
+  points
+}));
+
+function sixWeeks(values, fallback = 0) {
+  return Array.isArray(values) && values.length === 6
+    ? values.map((value) => Number(value) || 0)
+    : Array(6).fill(fallback);
 }
-
-function getActivePointDates() {
-  return activePointData.map((item) => item.date);
-}
-
-function getEvent(eventId) {
-  return contributionEvents.find((event) => event.id === eventId);
-}
-
-// Replace the complete active-point dataset.
-function setActivePointData(dates, points) {
-  if (!Array.isArray(dates) || !Array.isArray(points) || dates.length !== points.length) {
-    throw new Error("Active dates and points must be arrays of the same length.");
-  }
-
-  activePointData = dates.map((date, index) => ({
-    date,
-    points: Number(points[index]) || 0
-  }));
-
-  drawActiveGraph();
-}
-
-// Replace one event's independent date and point dataset.
-function setEventData(eventId, dates, points) {
-  const event = getEvent(eventId);
-
-  if (!event) throw new Error(`Unknown event: ${eventId}`);
-  if (!Array.isArray(dates) || !Array.isArray(points) || dates.length !== points.length) {
-    throw new Error("Event dates and points must be arrays of the same length.");
-  }
-
-  event.data = dates.map((date, index) => ({
-    date,
-    points: Number(points[index]) || 0
-  }));
-
-  if (selectedContributionEvent === event) drawSelectedGraph();
-}
-
-function addActivePoint(date, points) {
-  activePointData.push({ date, points: Number(points) || 0 });
-  drawActiveGraph();
-}
-
-function addEventPoint(eventId, date, points) {
-  const event = getEvent(eventId);
-  if (!event) throw new Error(`Unknown event: ${eventId}`);
-
-  event.data.push({ date, points: Number(points) || 0 });
-  if (selectedContributionEvent === event) drawSelectedGraph();
-}
-
-window.setActivePointData = setActivePointData;
-window.setEventData = setEventData;
-window.addActivePoint = addActivePoint;
-window.addEventPoint = addEventPoint;
 
 function normalizeMember(member, index) {
   const activePoints = Number(member.activePoints) || 0;
-  const activeLength = activePointData.length;
 
   return {
     ...member,
@@ -123,20 +31,13 @@ function normalizeMember(member, index) {
     image: member.image || "/static/images/player-placeholder.png",
     role: member.role || "member",
     server: member.server || "",
+    status: member.status || "active",
     level: Number(member.level) || 1,
     activePoints,
-    weeklyPoints: Array.isArray(member.weeklyPoints)
-      ? member.weeklyPoints.map((value) => Number(value) || 0)
-      : Array(activeLength).fill(activePoints),
-    clashfrontsContributionPoints: Array.isArray(member.clashfrontsContributionPoints)
-      ? member.clashfrontsContributionPoints.map((value) => Number(value) || 0)
-      : [],
-    guildDuelContributionPoints: Array.isArray(member.guildDuelContributionPoints)
-      ? member.guildDuelContributionPoints.map((value) => Number(value) || 0)
-      : [],
-    battleDrillsContributionPoints: Array.isArray(member.battleDrillsContributionPoints)
-      ? member.battleDrillsContributionPoints.map((value) => Number(value) || 0)
-      : []
+    weeklyPoints: sixWeeks(member.weeklyPoints, activePoints),
+    clashfrontsContributionPoints: sixWeeks(member.clashfrontsContributionPoints),
+    guildDuelContributionPoints: sixWeeks(member.guildDuelContributionPoints),
+    battleDrillsContributionPoints: sixWeeks(member.battleDrillsContributionPoints)
   };
 }
 
@@ -175,7 +76,8 @@ function displayMembers() {
         <div class="member-points">Active Points: ${member.activePoints.toLocaleString()}</div>
       </div>
       <div class="member-actions">
-        <span class="member-level">Level ${member.level}</span>
+        <span class="member-level ${member.status === "inactive" ? "member-inactive" : ""}">Level ${member.level}</span>
+        <span class="member-status">${member.status}</span>
         <button type="button" class="event-action-button edit-event-button">Edit</button>
         <button type="button" class="event-action-button delete-event-button">Delete</button>
       </div>
@@ -239,7 +141,7 @@ function openMemberModal() {
   document.getElementById("member-name").value = "";
   document.getElementById("member-server").value = "";
   document.getElementById("member-role").value = "member";
-  document.getElementById("member-image").value = "";
+  document.getElementById("member-status").value = "active";
   document.getElementById("member-modal").classList.add("open");
 }
 
@@ -258,47 +160,27 @@ function editMember(memberId) {
   document.getElementById("member-name").value = member.name || "";
   document.getElementById("member-server").value = member.server || "";
   document.getElementById("member-role").value = member.role || "member";
-  document.getElementById("member-image").value = "";
+  document.getElementById("member-status").value = member.status || "active";
   document.getElementById("member-modal").classList.add("open");
 }
 
 async function saveMember(event) {
   event.preventDefault();
-
-  const memberData = new FormData();
-
-  memberData.append(
-    "username",
-    document.getElementById("member-username").value.trim()
-  );
-
-  memberData.append(
-    "name",
-    document.getElementById("member-name").value.trim()
-  );
-
-  memberData.append(
-    "server",
-    document.getElementById("member-server").value.trim()
-  );
-
-  memberData.append(
-    "role",
-    document.getElementById("member-role").value
-  );
-
-  const imageInput = document.getElementById("member-image");
-
-  if (imageInput.files.length > 0) {
-    memberData.append("image", imageInput.files[0]);
-  }
+  const memberData = {
+    username: document.getElementById("member-username").value.trim(),
+    name: document.getElementById("member-name").value.trim(),
+    server: document.getElementById("member-server").value.trim(),
+    role: document.getElementById("member-role").value,
+    status: document.getElementById("member-status").value
+  };
 
   const url = editingMemberId ? `/api/members/${editingMemberId}` : "/api/members";
 
   try {
     const response = await fetch(url, {
       method: editingMemberId ? "PUT" : "POST",
-      body: memberData
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(memberData)
     });
     const result = await response.json();
 
@@ -336,14 +218,11 @@ async function deleteMember(memberId) {
 
 function drawActiveGraph() {
   const memberData = selectedMember
-    ? selectedMember.weeklyPoints.map((points, index) => ({
-        date: activePointData[index]?.date,
-        points
-      })).filter((item) => item.date)
+    ? selectedMember.weeklyPoints.map((points, index) => ({ week: `Week ${index + 1}`, points }))
     : null;
 
   drawChart(
-    activePointData,
+    weeklyActivePoints,
     memberData,
     selectedMember ? `Active Points: Total Guild vs. ${selectedMember.name}` : "Total Active Points Over Time",
     "Total Guild Active Points",
@@ -357,7 +236,7 @@ function drawSelectedGraph() {
     return;
   }
 
-  const totalData = selectedContributionEvent.data;
+  const totalData = selectedContributionEvent.weeklyPoints.map((points, index) => ({ week: `Week ${index + 1}`, points }));
   const property = {
     clashfronts: "clashfrontsContributionPoints",
     "guild-duel": "guildDuelContributionPoints",
@@ -365,10 +244,7 @@ function drawSelectedGraph() {
   }[selectedContributionEvent.id];
 
   const memberData = selectedMember && selectedMember[property]
-    ? selectedMember[property].map((points, index) => ({
-        date: selectedContributionEvent.data[index]?.date,
-        points
-      })).filter((item) => item.date)
+    ? selectedMember[property].map((points, index) => ({ week: `Week ${index + 1}`, points }))
     : null;
 
   drawChart(totalData, memberData, `${selectedContributionEvent.name} Contribution Points`, "Total Contribution", selectedMember ? selectedMember.name : null);
@@ -432,13 +308,7 @@ function drawChart(totalData, memberData, title, totalLabel, memberLabel) {
   if (memberData) drawLine(memberData, "#e76f00", 20);
 
   context.fillStyle = "#78909c";
-  totalData.forEach((item, index) => {
-    context.fillText(
-      formatGraphDate(item.date),
-      x(index, totalData.length),
-      height - 18
-    );
-  });
+  totalData.forEach((item, index) => context.fillText(item.week, x(index, totalData.length), height - 18));
 
   document.getElementById("chart-title").textContent = title;
   document.getElementById("chart-legend").innerHTML = `

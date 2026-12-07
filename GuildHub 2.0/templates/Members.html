@@ -16,6 +16,7 @@
             <a href="/events" class="nav-button">Events</a>
             <a href="/objectives" class="nav-button">Objectives</a>
             <a href="/members" class="nav-button active">Members</a>
+            <a href="/logout" class="nav-button">Logout</a>
         </nav>
     </header>
 
@@ -84,8 +85,11 @@
                     <option value="leader">Leader</option>
                 </select>
 
-                <label for="member-image">Member Image</label>
-                <input id="member-image" type="file" accept="image/png, image/jpeg, image/webp">
+                <label>Status</label>
+                <select id="member-status">
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                </select>
 
                 <div class="event-modal-actions">
                     <button

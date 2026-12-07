@@ -15,7 +15,7 @@ Make sure you have the following installed:
 1. Clone the repository:
 
 ```bash
-git clone https://github.com/KaoJ0228/AFK-Guild.git
+git clone https://github.com/angelbalp/AFK-Guild
 ```
 
 2. Open the project folder:
@@ -30,10 +30,10 @@ cd AFK-Guild
 cd "GuildHub 2.0"
 ```
 
-4. Install Flask:
+4. Install the required packages:
 
 ```bash
-pip install flask
+pip install -r requirements.txt
 ```
 
 5. Run the Flask application:
@@ -68,6 +68,8 @@ The database contains guild members, events, objectives, participation data, and
 
 ## Main Features
 
+- User login and logout
+- Role-based permissions
 - View guild information and members
 - Add, edit, and delete guild members
 - Create and edit guild events
@@ -84,6 +86,7 @@ The database contains guild members, events, objectives, participation data, and
 GuildHub 2.0/
 ├── app.py
 ├── guildhub.db
+├── requirements.txt
 ├── schema.sql
 ├── static/
 │   ├── Events.js
@@ -91,6 +94,7 @@ GuildHub 2.0/
 │   ├── style.css
 │   └── images/
 └── templates/
+    ├── Login.html
     ├── Guild.html
     ├── Events.html
     ├── Objectives.html
@@ -100,6 +104,6 @@ GuildHub 2.0/
 
 ## Notes
 
-The application is currently designed to run locally using Flask's development server.
+The application uses Flask for the web server and SQLite for database storage.
 
 SQLite foreign key support is enabled when the application connects to the database.
