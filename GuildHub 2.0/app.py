@@ -838,7 +838,6 @@ def create_member():
         return jsonify({
             "message": "Member created",
             "member_id": member_id
-            "member_id": member_id
         }), 201
 
     except sqlite3.IntegrityError as error:
@@ -930,7 +929,6 @@ def update_member(member_id):
                 status,
                 member_id
             )
-        )
         )
 
         connection.commit()
@@ -1280,7 +1278,6 @@ def delete_event(event_id):
 
 @app.route("/api/objectives", methods=["POST"])
 @edit_required
-@edit_required
 def create_objective():
     data = request.get_json()
 
@@ -1316,7 +1313,6 @@ def create_objective():
 
 @app.route("/api/objectives/<int:objective_id>", methods=["PUT"])
 @edit_required
-@edit_required
 def update_objective(objective_id):
     data = request.get_json()
 
@@ -1349,7 +1345,6 @@ def update_objective(objective_id):
 
 @app.route("/api/objectives/<int:objective_id>", methods=["DELETE"])
 @edit_required
-@edit_required
 def delete_objective(objective_id):
     connection = get_db()
 
@@ -1379,5 +1374,4 @@ def members():
     return render_template("Members.html")
 
 if __name__ == "__main__":
-    app.run(debug=True)
     app.run(debug=True)
