@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>GuildHub Login</title>
+
+  <link
+    rel="stylesheet"
+    href="{{ url_for('static', filename='style.css') }}"
+  >
+</head>
+
+<body class="login-page">
+
+  <main class="login-container">
+
+    <div class="login-card">
+
+      <div class="login-brand">
+        <h1>GuildHub</h1>
+        <p>Sign in to continue to Crab Nation</p>
+      </div>
+
+      {% if error %}
+        <div class="login-error">
+          {{ error }}
+        </div>
+      {% endif %}
+
+      <form
+        method="POST"
+        action="{{ url_for('login') }}"
+        class="login-form"
+      >
+
+        <label for="username">Username</label>
+
+        <input
+          id="username"
+          name="username"
+          type="text"
+          required
+          autocomplete="username"
+        >
+
+        <label for="password">Password</label>
+
+        <input
+          id="password"
+          name="password"
+          type="password"
+          required
+          autocomplete="current-password"
+        >
+
+        <button type="submit">
+          Sign In
+        </button>
+
+      </form>
+
+    </div>
+
+  </main>
+
+</body>
+
+</html>

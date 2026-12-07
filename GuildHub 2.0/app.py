@@ -1,29 +1,19 @@
-import sqlite3
-from functools import wraps
-from flask import (
-    Flask,
-    render_template,
-    jsonify,
-    request,
-)
-app = Flask(__name__)
-
-def edit_required(route_function):
-    return route_function
-
 import os
+import shutil
+import sqlite3
 import uuid
+
+from functools import wraps
+from flask import Flask, render_template, jsonify, request, session, redirect, url_for
+from werkzeug.security import check_password_hash
 from werkzeug.utils import secure_filename
 
+app = Flask(__name__)
 
-
-MEMBER_IMAGE_FOLDER = os.path.join(
-    app.static_folder,
-    "uploads",
-    "members"
+app.secret_key = os.environ.get(
+    "SECRET_KEY",
+    "guildhub-development-secret"
 )
-
-os.makedirs(MEMBER_IMAGE_FOLDER, exist_ok=True)
 
 ALLOWED_IMAGE_TYPES = {
     "png",
@@ -31,6 +21,43 @@ ALLOWED_IMAGE_TYPES = {
     "jpeg",
     "webp"
 }
+
+GUILD_IMAGE_FOLDER = os.path.join(
+    app.static_folder,
+    "uploads",
+    "guild"
+)
+
+MEMBER_IMAGE_FOLDER = os.path.join(
+    app.static_folder,
+    "uploads",
+    "members"
+)
+
+os.makedirs(GUILD_IMAGE_FOLDER, exist_ok=True)
+os.makedirs(MEMBER_IMAGE_FOLDER, exist_ok=True)
+
+def save_guild_image(image_file):
+    if not image_file or not image_file.filename:
+        return None
+
+    extension = image_file.filename.rsplit(".", 1)[-1].lower()
+
+    if extension not in ALLOWED_IMAGE_TYPES:
+        raise ValueError("Invalid image type")
+
+    filename = secure_filename(
+        f"{uuid.uuid4().hex}.{extension}"
+    )
+
+    file_path = os.path.join(
+        GUILD_IMAGE_FOLDER,
+        filename
+    )
+
+    image_file.save(file_path)
+
+    return f"/static/uploads/guild/{filename}"
 
 
 def save_member_image(image_file):
@@ -55,77 +82,7 @@ def save_member_image(image_file):
 
     return f"/static/uploads/members/{filename}"
 
-
-GUILD_IMAGE_FOLDER = os.path.join(
-    app.static_folder,
-    "uploads",
-    "guild"
-)
-
-os.makedirs(GUILD_IMAGE_FOLDER, exist_ok=True)
-
-ALLOWED_IMAGE_TYPES = {
-    "png",
-    "jpg",
-    "jpeg",
-    "webp"
-}
-
-os.makedirs(GUILD_IMAGE_FOLDER, exist_ok=True)
-
-def save_guild_image(image_file):
-    if not image_file or not image_file.filename:
-        return None
-
-    extension = image_file.filename.rsplit(".", 1)[-1].lower()
-
-    if extension not in ALLOWED_IMAGE_TYPES:
-        raise ValueError("Invalid image type")
-
-    filename = secure_filename(
-        f"{uuid.uuid4().hex}.{extension}"
-    )
-
-    file_path = os.path.join(
-        GUILD_IMAGE_FOLDER,
-        filename
-    )
-
-    image_file.save(file_path)
-
-    return f"/static/uploads/guild/{filename}"
-
-@app.route("/api/guild")
-def get_guild():
-    connection = get_db()
-
-    row = connection.execute("""
-        SELECT
-            guild_id,
-            guild_name,
-            description,
-            server_name,
-            image_path
-        FROM Guilds
-        WHERE guild_id = 1
-    """).fetchone()
-
-    connection.close()
-
-    if row is None:
-        return jsonify({"error": "Guild not found"}), 404
-
-    return jsonify({
-        "id": row["guild_id"],
-        "name": row["guild_name"],
-        "description": row["description"],
-        "server": row["server_name"],
-        "image": row["image_path"]
-            or "/static/images/guild-placeholder.png"
-    })
-
 @app.route("/api/guild/image", methods=["PUT"])
-@edit_required
 def update_guild_image():
     image_file = request.files.get("image")
 
@@ -157,11 +114,154 @@ def update_guild_image():
         "image": image_path
     })
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+LOCAL_DATABASE = os.path.join(BASE_DIR, "guildhub.db")
+
+VOLUME_PATH = os.environ.get("RAILWAY_VOLUME_MOUNT_PATH")
+
+if VOLUME_PATH:
+    DATABASE_PATH = os.path.join(VOLUME_PATH, "guildhub.db")
+
+    if not os.path.exists(DATABASE_PATH):
+        shutil.copy2(LOCAL_DATABASE, DATABASE_PATH)
+else:
+    DATABASE_PATH = LOCAL_DATABASE
+
+def ensure_image_columns():
+    connection = get_db()
+
+    user_columns = {
+        row["name"]
+        for row in connection.execute("PRAGMA table_info(Users)")
+    }
+
+    guild_columns = {
+        row["name"]
+        for row in connection.execute("PRAGMA table_info(Guilds)")
+    }
+
+    if "image_path" not in user_columns:
+        connection.execute(
+            "ALTER TABLE Users ADD COLUMN image_path TEXT"
+        )
+
+    if "image_path" not in guild_columns:
+        connection.execute(
+            "ALTER TABLE Guilds ADD COLUMN image_path TEXT"
+        )
+
+    connection.commit()
+    connection.close()
+
 def get_db():
-    connection = sqlite3.connect("guildhub.db")
+    connection = sqlite3.connect(DATABASE_PATH)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     return connection
+
+def login_required(route_function):
+    @wraps(route_function)
+    def wrapped_route(*args, **kwargs):
+        if "user_id" not in session:
+            if request.path.startswith("/api/"):
+                return jsonify({
+                    "error": "Authentication required"
+                }), 401
+
+            return redirect(url_for("login"))
+
+        return route_function(*args, **kwargs)
+
+    return wrapped_route
+
+def edit_required(route_function):
+    @wraps(route_function)
+    def wrapped_route(*args, **kwargs):
+        if "user_id" not in session:
+            return jsonify({
+                "error": "Authentication required"
+            }), 401
+
+        if session.get("role") not in ["leader", "officer"]:
+            return jsonify({
+                "error": "You do not have permission to make changes."
+            }), 403
+
+        return route_function(*args, **kwargs)
+
+    return wrapped_route
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    error = None
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+
+        connection = get_db()
+
+        user = connection.execute("""
+            SELECT
+                Users.user_id,
+                Users.username,
+                Users.display_name,
+                Users.password_hash,
+                GuildRoles.role_name,
+                GuildMembers.membership_status
+            FROM Users
+            JOIN GuildMembers
+                ON Users.user_id = GuildMembers.user_id
+            JOIN GuildRoles
+                ON GuildMembers.role_id = GuildRoles.role_id
+            WHERE Users.username = ?
+              AND GuildMembers.guild_id = 1
+        """, (username,)).fetchone()
+
+        connection.close()
+
+        if user and user["password_hash"]:
+            if check_password_hash(
+                user["password_hash"],
+                password
+            ):
+                session["user_id"] = user["user_id"]
+                session["username"] = user["username"]
+                session["role"] = user["role_name"]
+
+                return redirect(url_for("home"))
+
+        error = "Invalid username or password."
+
+    return render_template(
+        "Login.html",
+        error=error
+    )
+
+@app.before_request
+def require_login():
+    allowed_endpoints = {
+        "login",
+        "static"
+    }
+
+    if request.endpoint in allowed_endpoints:
+        return
+
+    if "user_id" not in session:
+        if request.path.startswith("/api/"):
+            return jsonify({
+                "error": "Authentication required"
+            }), 401
+
+        return redirect(url_for("login"))
+
+
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
 
 
 @app.route("/")
@@ -238,6 +338,7 @@ def get_events():
     return jsonify(events)
 
 @app.route("/api/events", methods=["POST"])
+@edit_required
 def create_event():
     data = request.get_json()
 
@@ -582,6 +683,37 @@ def get_event_results(event_id):
 
 
 # GUILDHUB 2.0
+
+@app.route("/api/guild")
+def get_guild():
+    connection = get_db()
+
+    row = connection.execute("""
+        SELECT
+            guild_id,
+            guild_name,
+            description,
+            server_name,
+            status,
+            image_path
+        FROM Guilds
+        WHERE guild_id = 1
+    """).fetchone()
+
+    connection.close()
+
+    if row is None:
+        return jsonify({"error": "Guild not found"}), 404
+
+    return jsonify({
+        "id": row["guild_id"],
+        "name": row["guild_name"],
+        "description": row["description"],
+        "server": row["server_name"],
+        "status": row["status"],
+        "image": row["image_path"] or "/static/images/guild-placeholder.png"
+    })
+
 @app.route("/api/members")
 def get_members():
     connection = get_db()
@@ -621,34 +753,28 @@ def get_members():
             "id": row["guild_member_id"],
             "name": row["display_name"],
             "server": row["server_name"],
-            "image": row["image_path"] or "/static/images/player-placeholder.png",
             "role": row["role_name"],
             "status": row["membership_status"],
             "joinedDate": row["joined_date"],
             "username": row["username"],
+            "image": row["image_path"] or "/static/images/player-placeholder.png"
         })
 
     return jsonify(members)
 
 @app.route("/api/members", methods=["POST"])
+@edit_required
 def create_member():
-    username = request.form.get("username")
-    name = request.form.get("name")
-    server = request.form.get("server")
-    role = request.form.get("role", "member")
-    status = request.form.get("status", "active")
-    image_file = request.files.get("image")
+    data = request.get_json()
+
+    username = data.get("username")
+    name = data.get("name")
+    server = data.get("server")
+    role = data.get("role", "member")
+    status = data.get("status", "active")
 
     if not username or not name:
         return jsonify({"error": "Username and name are required"}), 400
-
-    try:
-        if image_file and image_file.filename:
-            extension = image_file.filename.rsplit(".", 1)[-1].lower()
-            if extension not in ALLOWED_IMAGE_TYPES:
-                return jsonify({"error": "Invalid image type"}), 400
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
 
     connection = get_db()
 
@@ -679,14 +805,6 @@ def create_member():
 
         user_id = cursor.lastrowid
 
-        image_path = None
-        if image_file and image_file.filename:
-            image_path = save_member_image(image_file)
-            connection.execute(
-                "UPDATE Users SET image_path = ? WHERE user_id = ?",
-                (image_path, user_id)
-            )
-
         cursor = connection.execute(
             """
             INSERT INTO GuildMembers (
@@ -711,8 +829,7 @@ def create_member():
 
         return jsonify({
             "message": "Member created",
-            "member_id": member_id,
-            "image": image_path or "/static/images/player-placeholder.png"
+            "member_id": member_id
         }), 201
 
     except sqlite3.IntegrityError as error:
@@ -726,12 +843,15 @@ def create_member():
         connection.close()
 
 @app.route("/api/members/<int:member_id>", methods=["PUT"])
+@edit_required
 def update_member(member_id):
-    username = request.form.get("username")
-    name = request.form.get("name")
-    server = request.form.get("server")
-    role = request.form.get("role")
-    image_file = request.files.get("image")
+    data = request.get_json()
+
+    username = data.get("username")
+    name = data.get("name")
+    server = data.get("server")
+    role = data.get("role")
+    status = data.get("status")
 
     connection = get_db()
 
@@ -760,21 +880,6 @@ def update_member(member_id):
         if not role_row:
             return jsonify({"error": "Invalid role"}), 400
 
-        duplicate_username = connection.execute(
-            """
-            SELECT user_id
-            FROM Users
-            WHERE username = ?
-              AND user_id != ?
-            """,
-            (username, member["user_id"])
-        ).fetchone()
-
-        if duplicate_username:
-            return jsonify({
-                "error": "That username is already used by another member."
-            }), 409
-
         connection.execute(
             """
             UPDATE Users
@@ -796,21 +901,16 @@ def update_member(member_id):
             """
             UPDATE GuildMembers
             SET
-                role_id = ?
+                role_id = ?,
+                membership_status = ?
             WHERE guild_member_id = ?
             """,
             (
                 role_row["role_id"],
+                status,
                 member_id
             )
         )
-
-        if image_file and image_file.filename:
-            image_path = save_member_image(image_file)
-            connection.execute(
-                "UPDATE Users SET image_path = ? WHERE user_id = ?",
-                (image_path, member["user_id"])
-            )
 
         connection.commit()
 
@@ -829,6 +929,7 @@ def update_member(member_id):
         connection.close()
 
 @app.route("/api/members/<int:member_id>", methods=["DELETE"])
+@edit_required
 def delete_member(member_id):
     connection = get_db()
 
@@ -1064,6 +1165,7 @@ def get_battle_drills(event_id):
     return jsonify(drills)
 
 @app.route("/api/events/<int:event_id>", methods=["PUT"])
+@edit_required
 def update_event(event_id):
     data = request.get_json()
 
@@ -1117,6 +1219,7 @@ def update_event(event_id):
     })
 
 @app.route("/api/events/<int:event_id>", methods=["DELETE"])
+@edit_required
 def delete_event(event_id):
     connection = get_db()
 
@@ -1152,6 +1255,7 @@ def delete_event(event_id):
         }), 409
 
 @app.route("/api/objectives", methods=["POST"])
+@edit_required
 def create_objective():
     data = request.get_json()
 
@@ -1186,6 +1290,7 @@ def create_objective():
     }), 201
 
 @app.route("/api/objectives/<int:objective_id>", methods=["PUT"])
+@edit_required
 def update_objective(objective_id):
     data = request.get_json()
 
@@ -1217,6 +1322,7 @@ def update_objective(objective_id):
     })
 
 @app.route("/api/objectives/<int:objective_id>", methods=["DELETE"])
+@edit_required
 def delete_objective(objective_id):
     connection = get_db()
 
@@ -1246,9 +1352,4 @@ def members():
     return render_template("Members.html")
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
-    app.run(
-        host="0.0.0.0",
-        port=port,
-        debug=False
-    )
+    app.run(debug=True)
