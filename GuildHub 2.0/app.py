@@ -1,7 +1,48 @@
 import sqlite3
 from flask import Flask, render_template, jsonify, request
-
 app = Flask(__name__)
+
+import os
+import uuid
+from werkzeug.utils import secure_filename
+
+MEMBER_IMAGE_FOLDER = os.path.join(
+    app.static_folder,
+    "uploads",
+    "members"
+)
+
+os.makedirs(MEMBER_IMAGE_FOLDER, exist_ok=True)
+
+ALLOWED_IMAGE_TYPES = {
+    "png",
+    "jpg",
+    "jpeg",
+    "webp"
+}
+
+
+def save_member_image(image_file):
+    if not image_file or not image_file.filename:
+        return None
+
+    extension = image_file.filename.rsplit(".", 1)[-1].lower()
+
+    if extension not in ALLOWED_IMAGE_TYPES:
+        raise ValueError("Invalid image type")
+
+    filename = secure_filename(
+        f"{uuid.uuid4().hex}.{extension}"
+    )
+
+    file_path = os.path.join(
+        MEMBER_IMAGE_FOLDER,
+        filename
+    )
+
+    image_file.save(file_path)
+
+    return f"/static/uploads/members/{filename}"
 
 
 def get_db():
@@ -468,6 +509,7 @@ def get_members():
             Users.display_name,
             Users.username,
             Users.server_name,
+            Users.image_path,
             GuildRoles.role_name,
             GuildMembers.membership_status,
             GuildMembers.joined_date
@@ -496,6 +538,7 @@ def get_members():
             "id": row["guild_member_id"],
             "name": row["display_name"],
             "server": row["server_name"],
+            "image": row["image_path"] or "/static/images/player-placeholder.png",
             "role": row["role_name"],
             "status": row["membership_status"],
             "joinedDate": row["joined_date"],
@@ -506,16 +549,23 @@ def get_members():
 
 @app.route("/api/members", methods=["POST"])
 def create_member():
-    data = request.get_json()
-
-    username = data.get("username")
-    name = data.get("name")
-    server = data.get("server")
-    role = data.get("role", "member")
-    status = data.get("status", "active")
+    username = request.form.get("username")
+    name = request.form.get("name")
+    server = request.form.get("server")
+    role = request.form.get("role", "member")
+    status = request.form.get("status", "active")
+    image_file = request.files.get("image")
 
     if not username or not name:
         return jsonify({"error": "Username and name are required"}), 400
+
+    try:
+        if image_file and image_file.filename:
+            extension = image_file.filename.rsplit(".", 1)[-1].lower()
+            if extension not in ALLOWED_IMAGE_TYPES:
+                return jsonify({"error": "Invalid image type"}), 400
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
 
     connection = get_db()
 
@@ -546,6 +596,14 @@ def create_member():
 
         user_id = cursor.lastrowid
 
+        image_path = None
+        if image_file and image_file.filename:
+            image_path = save_member_image(image_file)
+            connection.execute(
+                "UPDATE Users SET image_path = ? WHERE user_id = ?",
+                (image_path, user_id)
+            )
+
         cursor = connection.execute(
             """
             INSERT INTO GuildMembers (
@@ -570,7 +628,8 @@ def create_member():
 
         return jsonify({
             "message": "Member created",
-            "member_id": member_id
+            "member_id": member_id,
+            "image": image_path or "/static/images/player-placeholder.png"
         }), 201
 
     except sqlite3.IntegrityError as error:
@@ -585,13 +644,11 @@ def create_member():
 
 @app.route("/api/members/<int:member_id>", methods=["PUT"])
 def update_member(member_id):
-    data = request.get_json()
-
-    username = data.get("username")
-    name = data.get("name")
-    server = data.get("server")
-    role = data.get("role")
-    status = data.get("status")
+    username = request.form.get("username")
+    name = request.form.get("name")
+    server = request.form.get("server")
+    role = request.form.get("role")
+    image_file = request.files.get("image")
 
     connection = get_db()
 
@@ -620,6 +677,21 @@ def update_member(member_id):
         if not role_row:
             return jsonify({"error": "Invalid role"}), 400
 
+        duplicate_username = connection.execute(
+            """
+            SELECT user_id
+            FROM Users
+            WHERE username = ?
+              AND user_id != ?
+            """,
+            (username, member["user_id"])
+        ).fetchone()
+
+        if duplicate_username:
+            return jsonify({
+                "error": "That username is already used by another member."
+            }), 409
+
         connection.execute(
             """
             UPDATE Users
@@ -641,16 +713,21 @@ def update_member(member_id):
             """
             UPDATE GuildMembers
             SET
-                role_id = ?,
-                membership_status = ?
+                role_id = ?
             WHERE guild_member_id = ?
             """,
             (
                 role_row["role_id"],
-                status,
                 member_id
             )
         )
+
+        if image_file and image_file.filename:
+            image_path = save_member_image(image_file)
+            connection.execute(
+                "UPDATE Users SET image_path = ? WHERE user_id = ?",
+                (image_path, member["user_id"])
+            )
 
         connection.commit()
 

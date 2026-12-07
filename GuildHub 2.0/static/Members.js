@@ -3,7 +3,6 @@ let selectedMember = null;
 let selectedContributionEvent = null;
 let editingMemberId = null;
 
-// Active points use consecutive weekly dates.
 let activePointData = [
   { date: "2026-11-01", points: 4200 },
   { date: "2026-11-08", points: 5600 },
@@ -13,7 +12,7 @@ let activePointData = [
   { date: "2026-12-06", points: 9700 }
 ];
 
-// Each event has its own independent dates and total contribution values.
+
 const contributionEvents = [
   {
     id: "clashfronts",
@@ -124,7 +123,6 @@ function normalizeMember(member, index) {
     image: member.image || "/static/images/player-placeholder.png",
     role: member.role || "member",
     server: member.server || "",
-    status: member.status || "active",
     level: Number(member.level) || 1,
     activePoints,
     weeklyPoints: Array.isArray(member.weeklyPoints)
@@ -177,8 +175,7 @@ function displayMembers() {
         <div class="member-points">Active Points: ${member.activePoints.toLocaleString()}</div>
       </div>
       <div class="member-actions">
-        <span class="member-level ${member.status === "inactive" ? "member-inactive" : ""}">Level ${member.level}</span>
-        <span class="member-status">${member.status}</span>
+        <span class="member-level">Level ${member.level}</span>
         <button type="button" class="event-action-button edit-event-button">Edit</button>
         <button type="button" class="event-action-button delete-event-button">Delete</button>
       </div>
@@ -242,7 +239,7 @@ function openMemberModal() {
   document.getElementById("member-name").value = "";
   document.getElementById("member-server").value = "";
   document.getElementById("member-role").value = "member";
-  document.getElementById("member-status").value = "active";
+  document.getElementById("member-image").value = "";
   document.getElementById("member-modal").classList.add("open");
 }
 
@@ -261,27 +258,47 @@ function editMember(memberId) {
   document.getElementById("member-name").value = member.name || "";
   document.getElementById("member-server").value = member.server || "";
   document.getElementById("member-role").value = member.role || "member";
-  document.getElementById("member-status").value = member.status || "active";
+  document.getElementById("member-image").value = "";
   document.getElementById("member-modal").classList.add("open");
 }
 
 async function saveMember(event) {
   event.preventDefault();
-  const memberData = {
-    username: document.getElementById("member-username").value.trim(),
-    name: document.getElementById("member-name").value.trim(),
-    server: document.getElementById("member-server").value.trim(),
-    role: document.getElementById("member-role").value,
-    status: document.getElementById("member-status").value
-  };
+
+  const memberData = new FormData();
+
+  memberData.append(
+    "username",
+    document.getElementById("member-username").value.trim()
+  );
+
+  memberData.append(
+    "name",
+    document.getElementById("member-name").value.trim()
+  );
+
+  memberData.append(
+    "server",
+    document.getElementById("member-server").value.trim()
+  );
+
+  memberData.append(
+    "role",
+    document.getElementById("member-role").value
+  );
+
+  const imageInput = document.getElementById("member-image");
+
+  if (imageInput.files.length > 0) {
+    memberData.append("image", imageInput.files[0]);
+  }
 
   const url = editingMemberId ? `/api/members/${editingMemberId}` : "/api/members";
 
   try {
     const response = await fetch(url, {
       method: editingMemberId ? "PUT" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(memberData)
+      body: memberData
     });
     const result = await response.json();
 

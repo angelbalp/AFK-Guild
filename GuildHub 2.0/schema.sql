@@ -6,7 +6,8 @@ CREATE TABLE Users (
     display_name TEXT NOT NULL,
     server_name TEXT,
     timezone TEXT,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    image_path TEXT
 );
 
 CREATE TABLE Guilds (

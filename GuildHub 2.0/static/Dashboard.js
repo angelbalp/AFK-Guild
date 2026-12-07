@@ -54,29 +54,29 @@ function displayPlayers() {
     playerCard.className = "player-card";
 
     playerCard.innerHTML = `
-      <img
-        class="player-image"
-        src="/static/images/player-placeholder.png"
-        alt="${player.name}"
-      >
+        <img
+            class="player-image"
+            src="${player.image || "/static/images/player-placeholder.png"}"
+            alt="${player.name}"
+        >
 
-      <div class="player-info">
-        <div class="player-name">
-          ${player.name}
+        <div class="player-info">
+            <div class="player-name">
+            ${player.name}
+            </div>
+
+            <div class="player-role">
+            ${player.role}
+            </div>
+
+            <div class="player-points">
+            ${player.server || "Server not set"}
+            </div>
         </div>
 
-        <div class="player-role">
-          ${player.role}
-        </div>
-
-        <div class="player-points">
-          ${player.server || "Server not set"}
-        </div>
-      </div>
-
-        <span class="player-level">
-        ${player.role.charAt(0).toUpperCase() + player.role.slice(1)}
-        </span>
+            <span class="player-level">
+            ${player.role.charAt(0).toUpperCase() + player.role.slice(1)}
+            </span>
     `;
 
     playerGrid.appendChild(playerCard);
