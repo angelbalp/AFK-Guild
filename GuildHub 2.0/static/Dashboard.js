@@ -1,5 +1,42 @@
 let players = [];
 
+const guildImageUpload =
+  document.getElementById("guild-image-upload");
+
+guildImageUpload.addEventListener("change", async () => {
+  if (!guildImageUpload.files.length) {
+    return;
+  }
+
+  const formData = new FormData();
+
+  formData.append(
+    "image",
+    guildImageUpload.files[0]
+  );
+
+  try {
+    const response = await fetch("/api/guild/image", {
+      method: "PUT",
+      body: formData
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      alert(result.error || "Could not upload guild image.");
+      return;
+    }
+
+    document.getElementById("guild-image").src =
+      `${result.image}?t=${Date.now()}`;
+
+  } catch (error) {
+    console.error("Error uploading guild image:", error);
+    alert("Could not upload guild image.");
+  }
+});
+
 async function loadPlayers() {
     try {
         const response = await fetch("/api/members");
@@ -18,30 +55,30 @@ async function loadPlayers() {
 }
 
 async function displayGuild() {
-    try {
-        const response = await fetch("/api/guild");
+  try {
+    const response = await fetch("/api/guild");
 
-        if (!response.ok) {
-            throw new Error("Could not load guild");
-        }
-
-        const guild = await response.json();
-
-        document.getElementById("guild-image").src =
-            "/static/images/guild-placeholder.png";
-
-        document.getElementById("guild-name").textContent =
-            guild.name;
-
-        document.getElementById("guild-level").textContent =
-            guild.server || "Server not set";
-
-        document.getElementById("guild-description").textContent =
-            guild.description || "No description available";
-
-    } catch (error) {
-        console.error("Error loading guild:", error);
+    if (!response.ok) {
+      throw new Error("Could not load guild");
     }
+
+    const guild = await response.json();
+
+    document.getElementById("guild-image").src =
+      guild.image || "/static/images/guild-placeholder.png";
+
+    document.getElementById("guild-name").textContent =
+      guild.name || "Unnamed Guild";
+
+    document.getElementById("guild-level").textContent =
+      guild.server || "Server not set";
+
+    document.getElementById("guild-description").textContent =
+      guild.description || "No description available";
+
+  } catch (error) {
+    console.error("Error loading guild:", error);
+  }
 }
 
 function displayPlayers() {

@@ -1,10 +1,21 @@
 import sqlite3
-from flask import Flask, render_template, jsonify, request
+from functools import wraps
+from flask import (
+    Flask,
+    render_template,
+    jsonify,
+    request,
+)
 app = Flask(__name__)
+
+def edit_required(route_function):
+    return route_function
 
 import os
 import uuid
 from werkzeug.utils import secure_filename
+
+
 
 MEMBER_IMAGE_FOLDER = os.path.join(
     app.static_folder,
@@ -44,6 +55,107 @@ def save_member_image(image_file):
 
     return f"/static/uploads/members/{filename}"
 
+
+GUILD_IMAGE_FOLDER = os.path.join(
+    app.static_folder,
+    "uploads",
+    "guild"
+)
+
+os.makedirs(GUILD_IMAGE_FOLDER, exist_ok=True)
+
+ALLOWED_IMAGE_TYPES = {
+    "png",
+    "jpg",
+    "jpeg",
+    "webp"
+}
+
+os.makedirs(GUILD_IMAGE_FOLDER, exist_ok=True)
+
+def save_guild_image(image_file):
+    if not image_file or not image_file.filename:
+        return None
+
+    extension = image_file.filename.rsplit(".", 1)[-1].lower()
+
+    if extension not in ALLOWED_IMAGE_TYPES:
+        raise ValueError("Invalid image type")
+
+    filename = secure_filename(
+        f"{uuid.uuid4().hex}.{extension}"
+    )
+
+    file_path = os.path.join(
+        GUILD_IMAGE_FOLDER,
+        filename
+    )
+
+    image_file.save(file_path)
+
+    return f"/static/uploads/guild/{filename}"
+
+@app.route("/api/guild")
+def get_guild():
+    connection = get_db()
+
+    row = connection.execute("""
+        SELECT
+            guild_id,
+            guild_name,
+            description,
+            server_name,
+            image_path
+        FROM Guilds
+        WHERE guild_id = 1
+    """).fetchone()
+
+    connection.close()
+
+    if row is None:
+        return jsonify({"error": "Guild not found"}), 404
+
+    return jsonify({
+        "id": row["guild_id"],
+        "name": row["guild_name"],
+        "description": row["description"],
+        "server": row["server_name"],
+        "image": row["image_path"]
+            or "/static/images/guild-placeholder.png"
+    })
+
+@app.route("/api/guild/image", methods=["PUT"])
+@edit_required
+def update_guild_image():
+    image_file = request.files.get("image")
+
+    if not image_file or not image_file.filename:
+        return jsonify({
+            "error": "Please select an image."
+        }), 400
+
+    try:
+        image_path = save_guild_image(image_file)
+    except ValueError as error:
+        return jsonify({
+            "error": str(error)
+        }), 400
+
+    connection = get_db()
+
+    connection.execute("""
+        UPDATE Guilds
+        SET image_path = ?
+        WHERE guild_id = 1
+    """, (image_path,))
+
+    connection.commit()
+    connection.close()
+
+    return jsonify({
+        "message": "Guild image updated",
+        "image": image_path
+    })
 
 def get_db():
     connection = sqlite3.connect("guildhub.db")
@@ -470,35 +582,6 @@ def get_event_results(event_id):
 
 
 # GUILDHUB 2.0
-
-@app.route("/api/guild")
-def get_guild():
-    connection = get_db()
-
-    row = connection.execute("""
-        SELECT
-            guild_id,
-            guild_name,
-            description,
-            server_name,
-            status
-        FROM Guilds
-        WHERE guild_id = 1
-    """).fetchone()
-
-    connection.close()
-
-    if row is None:
-        return jsonify({"error": "Guild not found"}), 404
-
-    return jsonify({
-        "id": row["guild_id"],
-        "name": row["guild_name"],
-        "description": row["description"],
-        "server": row["server_name"],
-        "status": row["status"]
-    })
-
 @app.route("/api/members")
 def get_members():
     connection = get_db()
