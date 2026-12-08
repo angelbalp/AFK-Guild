@@ -1251,6 +1251,53 @@ def get_battle_drills(event_id):
 
     return jsonify(drills)
 
+@app.route("/api/events/<int:event_id>/battle-drills", methods=["POST"])
+@edit_required
+def create_battle_drill(event_id):
+    data = request.get_json()
+
+    name = data.get("name")
+    current = data.get("current", 0)
+    target = data.get("target")
+    status = data.get("status", "active")
+
+    if not name or target is None:
+        return jsonify({
+            "error": "Boss name and target health are required."
+        }), 400
+
+    connection = get_db()
+
+    cursor = connection.execute(
+        """
+        INSERT INTO BattleDrills (
+            event_id,
+            drill_name,
+            current_value,
+            target_value,
+            drill_status
+        )
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (
+            event_id,
+            name,
+            current,
+            target,
+            status
+        )
+    )
+
+    connection.commit()
+    drill_id = cursor.lastrowid
+    connection.close()
+
+    return jsonify({
+        "message": "Boss created successfully",
+        "id": drill_id
+    }), 201
+
+
 @app.route("/api/events/<int:event_id>", methods=["PUT"])
 @edit_required
 def update_event(event_id):

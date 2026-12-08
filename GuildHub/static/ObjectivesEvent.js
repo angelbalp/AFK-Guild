@@ -305,7 +305,15 @@ async function displayBattleDrills(event) {
   `;
 
   middleContent.innerHTML = `
-    <div id="boss-list" class="boss-list"></div>
+    <div class="panel-title-row">
+      <button
+        type="button"
+        class="event-action-button create-objective-button"
+        oneclick="openBossModal()">
+        + Add Boss
+      </button>
+    </div>
+    <div> id="boss-list" class="boss-list"></div>
   `;
 
   const bossList = document.getElementById("boss-list");
@@ -792,6 +800,23 @@ function openObjectiveModal() {
     .classList.add("open");
 }
 
+function openBossModal() {
+  document.getElementById("boss-name").value = "";
+  document.getElementById("boss-current").value = 0;
+  document.getElementById("boss-target").value = "";
+  document.getElementById("boss-status").value = "active";
+
+  document
+    .getElementById("boss-modal")
+    .classList.add("open");
+}
+
+function closeBossModal() {
+  document
+    .getElementById("boss-modal")
+    .classList.remove("open");
+}
+
 function closeObjectiveModal() {
   document
     .getElementById("objective-modal")
@@ -799,6 +824,51 @@ function closeObjectiveModal() {
 
   editingObjectiveId = null;
 }
+
+document
+  .getElementById("boss-form")
+  .addEventListener("submit", async function (event) {
+    event.preventDefault();
+
+    const bossData = {
+      name: document.getElementById("boss-name").value,
+      current: Number(
+        document.getElementById("boss-current").value
+      ),
+      target: Number(
+        document.getElementById("boss-target").value
+      ),
+      status: document.getElementById("boss-status").value
+    };
+
+    try {
+      const response = await fetch(
+        `/api/events/${selectedModeEventId}/battle-drills`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(bossData)
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        alert(result.error || "Could not add boss.");
+        return;
+      }
+
+      closeBossModal();
+
+      await displayEventPage();
+
+    } catch (error) {
+      console.error("Error adding boss:", error);
+      alert("Could not add boss.");
+    }
+  });
 
 document
   .getElementById("objective-form")
