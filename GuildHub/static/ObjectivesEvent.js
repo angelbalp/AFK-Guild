@@ -309,7 +309,7 @@ async function displayBattleDrills(event) {
       <button
         type="button"
         class="event-action-button create-objective-button"
-        oneclick="openBossModal()">
+        onclick="openBossModal()">
         + Add Boss
       </button>
     </div>
