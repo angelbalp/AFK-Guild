@@ -1,5 +1,37 @@
 let players = [];
 
+const guildImageUpload = document.getElementById("guild-image-upload");
+
+if (guildImageUpload) {
+  guildImageUpload.addEventListener("change", async () => {
+    const image = guildImageUpload.files[0];
+    if (!image) return;
+
+    const formData = new FormData();
+    formData.append("image", image);
+
+    try {
+      const response = await fetch("/api/guild/image", {
+        method: "PUT",
+        body: formData
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Could not upload guild image.");
+      }
+
+      await displayGuild();
+    } catch (error) {
+      console.error("Error uploading guild image:", error);
+      alert(error.message);
+    } finally {
+      guildImageUpload.value = "";
+    }
+  });
+}
+
 async function loadPlayers() {
     try {
         const response = await fetch("/api/members");
@@ -28,7 +60,7 @@ async function displayGuild() {
         const guild = await response.json();
 
         document.getElementById("guild-image").src =
-            "/static/images/guild-placeholder.png";
+            guild.image || "/static/images/guild-placeholder.png";
 
         document.getElementById("guild-name").textContent =
             guild.name;
@@ -56,7 +88,7 @@ function displayPlayers() {
     playerCard.innerHTML = `
       <img
         class="player-image"
-        src="/static/images/player-placeholder.png"
+        src="${player.image || "/static/images/player-placeholder.png"}"
         alt="${player.name}"
       >
 

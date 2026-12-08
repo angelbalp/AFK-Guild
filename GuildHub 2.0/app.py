@@ -725,6 +725,7 @@ def get_members():
             Users.display_name,
             Users.username,
             Users.server_name,
+            Users.image_path,
             GuildRoles.role_name,
             GuildMembers.membership_status,
             GuildMembers.joined_date
@@ -734,33 +735,25 @@ def get_members():
         JOIN GuildRoles
             ON GuildMembers.role_id = GuildRoles.role_id
         WHERE GuildMembers.guild_id = 1
-        ORDER BY
-            CASE GuildRoles.role_name
-                WHEN 'leader' THEN 1
-                WHEN 'officer' THEN 2
-                WHEN 'member' THEN 3
-                ELSE 4
-            END,
-            Users.display_name
+        ORDER BY Users.display_name
     """).fetchall()
 
     connection.close()
 
-    members = []
-
-    for row in rows:
-        members.append({
+    return jsonify([
+        {
             "id": row["guild_member_id"],
             "name": row["display_name"],
+            "username": row["username"],
             "server": row["server_name"],
+            "image": row["image_path"]
+                or "/static/images/player-placeholder.png",
             "role": row["role_name"],
             "status": row["membership_status"],
-            "joinedDate": row["joined_date"],
-            "username": row["username"],
-            "image": row["image_path"] or "/static/images/player-placeholder.png"
-        })
-
-    return jsonify(members)
+            "joinedDate": row["joined_date"]
+        }
+        for row in rows
+    ])
 
 @app.route("/api/members", methods=["POST"])
 @edit_required

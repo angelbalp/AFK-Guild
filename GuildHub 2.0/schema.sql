@@ -7,7 +7,8 @@ CREATE TABLE Users (
     server_name TEXT,
     timezone TEXT,
     password_hash TEXT,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    image_path TEXT
 );
 
 CREATE TABLE Guilds (
@@ -16,7 +17,8 @@ CREATE TABLE Guilds (
     description TEXT,
     server_name TEXT,
     status TEXT NOT NULL DEFAULT 'active',
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    image_path TEXT
 );
 
 CREATE TABLE GuildRoles (

@@ -42,17 +42,45 @@ function normalizeMember(member, index) {
 }
 
 async function loadMembers() {
+  const membersGrid = document.getElementById("members-grid");
+
   try {
     const response = await fetch("/api/members");
-    if (!response.ok) throw new Error("Could not load members");
 
-    members = (await response.json()).map(normalizeMember);
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(
+        `Could not load members (${response.status}): ${errorText}`
+      );
+    }
+
+    const data = await response.json();
+
+    if (!Array.isArray(data) || data.length === 0) {
+      membersGrid.innerHTML = `
+        <p class="empty-message">
+          No guild members found.
+        </p>
+      `;
+      return;
+    }
+
+    members = data.map(normalizeMember);
+
     selectedMember = null;
     selectedContributionEvent = null;
+
     displayMembers();
     drawActiveGraph();
+
   } catch (error) {
     console.error("Error loading members:", error);
+
+    membersGrid.innerHTML = `
+      <p class="error-message">
+        ${error.message}
+      </p>
+    `;
   }
 }
 
@@ -166,21 +194,24 @@ function editMember(memberId) {
 
 async function saveMember(event) {
   event.preventDefault();
-  const memberData = {
-    username: document.getElementById("member-username").value.trim(),
-    name: document.getElementById("member-name").value.trim(),
-    server: document.getElementById("member-server").value.trim(),
-    role: document.getElementById("member-role").value,
-    status: document.getElementById("member-status").value
-  };
+  const memberData = new FormData();
+  memberData.append("username", document.getElementById("member-username").value.trim());
+  memberData.append("name", document.getElementById("member-name").value.trim());
+  memberData.append("server", document.getElementById("member-server").value.trim());
+  memberData.append("role", document.getElementById("member-role").value);
+  memberData.append("status", document.getElementById("member-status").value);
+
+  const imageInput = document.getElementById("member-image");
+  if (imageInput && imageInput.files.length > 0) {
+    memberData.append("image", imageInput.files[0]);
+  }
 
   const url = editingMemberId ? `/api/members/${editingMemberId}` : "/api/members";
 
   try {
     const response = await fetch(url, {
       method: editingMemberId ? "PUT" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(memberData)
+      body: memberData
     });
     const result = await response.json();
 
@@ -190,6 +221,7 @@ async function saveMember(event) {
     }
 
     closeMemberModal();
+    if (imageInput) imageInput.value = "";
     await loadMembers();
   } catch (error) {
     console.error("Error saving member:", error);
