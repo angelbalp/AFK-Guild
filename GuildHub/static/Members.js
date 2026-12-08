@@ -611,17 +611,28 @@ function drawChart(totalData, memberData, title, totalLabel, memberLabel) {
   canvas.style.height = `${height}px`;
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   context.clearRect(0, 0, width, height);
-  context.font = "12px Arial";
+  context.font = "10px Arial";
   context.textAlign = "right";
   context.fillStyle = "#78909c";
   context.strokeStyle = "#dce3e8";
 
-  for (let value = 0; value <= graphMax; value += 1000) {
+  const numberOfLabels = 6;
+  const tickStep = Math.max(
+    1000,
+    Math.ceil(graphMax / numberOfLabels / 1000) * 1000
+  );
+
+  for (let value = 0; value <= graphMax; value += tickStep) {
     context.beginPath();
     context.moveTo(padding.left, y(value));
     context.lineTo(width - padding.right, y(value));
     context.stroke();
-    context.fillText(value.toLocaleString(), padding.left - 10, y(value) + 4);
+
+    context.fillText(
+      value.toLocaleString(),
+      padding.left - 10,
+      y(value) + 4
+    );
   }
 
   function drawLine(data, color, offset) {
