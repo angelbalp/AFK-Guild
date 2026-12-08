@@ -9,10 +9,17 @@ const contributionEvents = [
   { id: "battle-drills", name: "Battle Drills", image: "/static/images/Battle_Drill_Mode_Card.png", weeklyPoints: [3000, 4100, 5300, 6200, 7500, 8900] }
 ];
 
-const weeklyActivePoints = [4200, 5600, 7100, 6800, 8300, 9700].map((points, index) => ({
-  week: `Week ${index + 1}`,
-  points
-}));
+let allEvents = [];
+
+async function loadAllEvents() {
+  const response = await fetch("/api/events");
+
+  if (!response.ok) {
+    throw new Error("Could not load events");
+  }
+
+  allEvents = await response.json();
+}
 
 function sixWeeks(values, fallback = 0) {
   return Array.isArray(values) && values.length === 6
@@ -20,8 +27,90 @@ function sixWeeks(values, fallback = 0) {
     : Array(6).fill(fallback);
 }
 
+function formatEventDuration(start, end) {
+  const startDate = new Date(`${start}T00:00:00`);
+  const endDate = new Date(`${end}T00:00:00`);
+
+  const startText = startDate.toLocaleDateString("en-US", {
+    month: "numeric",
+    day: "numeric"
+  });
+
+  const endText = endDate.toLocaleDateString("en-US", {
+    month: "numeric",
+    day: "numeric"
+  });
+
+  return `${startText}-${endText}`;
+}
+
+function getEventGraphLabels(modeKey) {
+  const modeNames = {
+    clashfronts: "Clashfronts",
+    "guild-duel": "Guild Duel",
+    "battle-drills": "Battle Drills"
+  };
+
+  const events = allEvents
+    .filter((event) => event.type === modeNames[modeKey])
+    .sort((first, second) =>
+      first.start.localeCompare(second.start)
+    );
+
+  const latestSixEvents = events.slice(-6);
+
+  const labels = latestSixEvents.map((event) =>
+    formatEventDuration(event.start, event.end)
+  );
+
+  return [
+    ...Array(6 - labels.length).fill("n/a"),
+    ...labels
+  ];
+}
+
+function calculateTotalPoints(property, graphLabels) {
+  return Array.from({ length: 6 }, (_, index) => {
+    const total = members.reduce((sum, member) => {
+      const value = Number(member[property]?.[index] || 0);
+
+      return sum + (Number.isFinite(value) ? value : 0);
+    }, 0);
+
+    return {
+      week: graphLabels[index],
+      points: total
+    };
+  });
+}
+
+function setPointInputs(selector, values) {
+  const inputs = document.querySelectorAll(selector);
+  const points = sixWeeks(values);
+
+  inputs.forEach((input, index) => {
+    input.value = points[index];
+  });
+}
+
+function getPointInputs(selector) {
+  return [...document.querySelectorAll(selector)].map(
+    (input) => Number(input.value) || 0
+  );
+}
+
 function normalizeMember(member, index) {
-  const activePoints = Number(member.activePoints) || 0;
+  const activePoints = sixWeeks(member.activePoints);
+
+  console.table(
+    members.map((member) => ({
+      name: member.name,
+      active: member.activePoints,
+      clashfronts: member.clashfrontsContributionPoints,
+      guildDuel: member.guildDuelContributionPoints,
+      battleDrills: member.battleDrillsContributionPoints
+    }))
+  );
 
   return {
     ...member,
@@ -33,14 +122,23 @@ function normalizeMember(member, index) {
     server: member.server || "",
     status: member.status || "active",
     level: Number(member.level) || 1,
-    activePoints,
-    weeklyPoints: sixWeeks(member.weeklyPoints, activePoints),
-    clashfrontsContributionPoints: sixWeeks(member.clashfrontsContributionPoints),
-    guildDuelContributionPoints: sixWeeks(member.guildDuelContributionPoints),
-    battleDrillsContributionPoints: sixWeeks(member.battleDrillsContributionPoints)
+
+    activePoints: activePoints,
+    weeklyPoints: activePoints,
+
+    clashfrontsContributionPoints: sixWeeks(
+      member.clashfrontContributionPoints
+    ),
+
+    guildDuelContributionPoints: sixWeeks(
+      member.guildDuelContributionPoints
+    ),
+
+    battleDrillsContributionPoints: sixWeeks(
+      member.battleDrillsContributionPoints
+    )
   };
 }
-
 async function loadMembers() {
   const membersGrid = document.getElementById("members-grid");
 
@@ -101,7 +199,7 @@ function displayMembers() {
         <div class="member-username">${member.username}</div>
         <div class="member-role">${role}</div>
         <div class="member-points">${member.server || "Server not set"}</div>
-        <div class="member-points">Active Points: ${member.activePoints.toLocaleString()}</div>
+        <div class="member-points">Active Points: ${Number(member.activePoints.at(-1) || 0).toLocaleString()}</div>
       </div>
       <div class="member-actions">
         <span class="member-level ${member.status === "inactive" ? "member-inactive" : ""}">Level ${member.level}</span>
@@ -164,31 +262,69 @@ function displayContributionEvents() {
 
 function openMemberModal() {
   editingMemberId = null;
-  document.getElementById("member-modal-title").textContent = "Add Member";
+
+  const modal = document.getElementById("member-modal");
+  const forms = document.querySelector(".member-modal-forms");
+
+  modal.classList.remove("points-edit-mode");
+  forms.classList.remove("editing-points");
+
   document.getElementById("member-username").value = "";
   document.getElementById("member-name").value = "";
   document.getElementById("member-server").value = "";
   document.getElementById("member-role").value = "member";
   document.getElementById("member-status").value = "active";
-  document.getElementById("member-modal").classList.add("open");
-}
 
-function closeMemberModal() {
-  document.getElementById("member-modal").classList.remove("open");
-  editingMemberId = null;
+  setPointInputs(".active-point", []);
+  setPointInputs(".clashfront-point", []);
+  setPointInputs(".guild-duel-point", []);
+  setPointInputs(".battle-drills-point", []);
+
+  modal.classList.add("open");
 }
 
 function editMember(memberId) {
-  const member = members.find((item) => Number(item.id) === Number(memberId));
+  const member = members.find(
+    (item) => Number(item.id) === Number(memberId)
+  );
+
   if (!member) return;
 
   editingMemberId = memberId;
-  document.getElementById("member-modal-title").textContent = "Edit Member";
-  document.getElementById("member-username").value = member.username || "";
-  document.getElementById("member-name").value = member.name || "";
-  document.getElementById("member-server").value = member.server || "";
-  document.getElementById("member-role").value = member.role || "member";
-  document.getElementById("member-status").value = member.status || "active";
+
+  document
+    .getElementById("member-modal")
+    .classList.add("points-edit-mode");
+
+  document
+    .querySelector(".member-modal-forms")
+    .classList.add("editing-points");
+
+  document.getElementById("member-username").value =
+    member.username || "";
+  document.getElementById("member-name").value =
+    member.name || "";
+  document.getElementById("member-server").value =
+    member.server || "";
+  document.getElementById("member-role").value =
+    member.role || "member";
+  document.getElementById("member-status").value =
+    member.status || "active";
+
+  setPointInputs(".active-point", member.activePoints);
+  setPointInputs(
+    ".clashfront-point",
+    member.clashfrontContributionPoints
+  );
+  setPointInputs(
+    ".guild-duel-point",
+    member.guildDuelContributionPoints
+  );
+  setPointInputs(
+    ".battle-drills-point",
+    member.battleDrillsContributionPoints
+  );
+
   document.getElementById("member-modal").classList.add("open");
 }
 
@@ -229,6 +365,64 @@ async function saveMember(event) {
   }
 }
 
+async function saveMemberPoints(event) {
+  event.preventDefault();
+
+  if (!editingMemberId) {
+    alert("Please edit an existing member first.");
+    return;
+  }
+
+  const pointsData = {
+    activePoints: getPointInputs(".active-point"),
+    clashfrontPoints: getPointInputs(".clashfront-point"),
+    guildDuelPoints: getPointInputs(".guild-duel-point"),
+    battleDrillsPoints: getPointInputs(".battle-drills-point")
+  };
+
+  try {
+    const response = await fetch(
+      `/api/members/${editingMemberId}/points`,
+      {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(pointsData)
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      alert(result.error || "Could not save points.");
+      return;
+    }
+
+    const updatedMemberId = editingMemberId;
+
+    await loadMembers();
+
+    const updatedMember = members.find(
+      (member) => Number(member.id) === Number(updatedMemberId)
+    );
+
+    if (updatedMember) {
+      editMember(updatedMemberId);
+    }
+
+    alert("Points updated successfully.");
+
+  } catch (error) {
+    console.error("Error saving points:", error);
+    alert("Could not save points.");
+  }
+}
+
+document
+  .getElementById("member-points-form")
+  .addEventListener("submit", saveMemberPoints);
+
 async function deleteMember(memberId) {
   if (!confirm("Are you sure you want to delete this member?")) return;
 
@@ -248,15 +442,110 @@ async function deleteMember(memberId) {
   }
 }
 
+function getActivePointDates() {
+  const currentMonday = getMonday();
+
+  return Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(currentMonday);
+    date.setDate(currentMonday.getDate() - (5 - index) * 7);
+
+    return formatGraphDate(date);
+  });
+}
+
+async function loadStoredContributions(modeKey) {
+  const response = await fetch("/api/members");
+
+  if (!response.ok) {
+    throw new Error("Could not load member contributions");
+  }
+
+  const members = await response.json();
+
+  const pointsProperty = {
+    clashfronts: "clashfrontContributionPoints",
+    "guild-duel": "guildDuelContributionPoints",
+    "battle-drills": "battleDrillsContributionPoints"
+  }[modeKey];
+
+  return members
+    .map((member) => {
+      const points = Array.isArray(member[pointsProperty])
+        ? member[pointsProperty]
+        : [0, 0, 0, 0, 0, 0];
+
+      return {
+        name: member.name,
+        points: Number(points.at(-1) || 0)
+      };
+    })
+    .sort((first, second) => second.points - first.points);
+}
+
+function parseLocalDate(dateString) {
+  const [year, month, day] = dateString.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function formatGraphDate(date) {
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric"
+  });
+}
+
+function getMonday(date = new Date()) {
+  const monday = new Date(date);
+  const day = monday.getDay();
+
+  const daysSinceMonday = day === 0 ? 6 : day - 1;
+  monday.setDate(monday.getDate() - daysSinceMonday);
+  monday.setHours(0, 0, 0, 0);
+
+  return monday;
+}
+
+function getEventPointDates(startDate, endDate) {
+  const start = parseLocalDate(startDate);
+  const end = parseLocalDate(endDate);
+  const dates = [];
+
+  const current = new Date(start);
+
+  while (current <= end) {
+    dates.push(formatGraphDate(current));
+    current.setDate(current.getDate() + 1);
+  }
+
+  const latestSixDates = dates.slice(-6);
+
+  return [
+    ...Array(6 - latestSixDates.length).fill("n/a"),
+    ...latestSixDates
+  ];
+}
+
 function drawActiveGraph() {
+  const graphLabels = getActivePointDates();
+
+  const totalData = calculateTotalPoints(
+  "weeklyPoints",
+  graphLabels
+  );
+
   const memberData = selectedMember
-    ? selectedMember.weeklyPoints.map((points, index) => ({ week: `Week ${index + 1}`, points }))
+    ? selectedMember.weeklyPoints.map((points, index) => ({
+        week: graphLabels[index],
+        points
+      }))
     : null;
 
   drawChart(
-    weeklyActivePoints,
+    totalData,
     memberData,
-    selectedMember ? `Active Points: Total Guild vs. ${selectedMember.name}` : "Total Active Points Over Time",
+    selectedMember
+      ? `Active Points: Total Guild vs. ${selectedMember.name}`
+      : "Total Active Points Over Time",
     "Total Guild Active Points",
     selectedMember ? selectedMember.name : null
   );
@@ -268,18 +557,35 @@ function drawSelectedGraph() {
     return;
   }
 
-  const totalData = selectedContributionEvent.weeklyPoints.map((points, index) => ({ week: `Week ${index + 1}`, points }));
   const property = {
     clashfronts: "clashfrontsContributionPoints",
     "guild-duel": "guildDuelContributionPoints",
     "battle-drills": "battleDrillsContributionPoints"
   }[selectedContributionEvent.id];
 
-  const memberData = selectedMember && selectedMember[property]
-    ? selectedMember[property].map((points, index) => ({ week: `Week ${index + 1}`, points }))
+  const graphLabels = getEventGraphLabels(
+    selectedContributionEvent.id
+  );
+
+  const totalData = calculateTotalPoints(
+    property,
+    graphLabels
+  );
+
+  const memberData = selectedMember
+    ? selectedMember[property].map((points, index) => ({
+        week: graphLabels[index],
+        points
+      }))
     : null;
 
-  drawChart(totalData, memberData, `${selectedContributionEvent.name} Contribution Points`, "Total Contribution", selectedMember ? selectedMember.name : null);
+  drawChart(
+    totalData,
+    memberData,
+    `${selectedContributionEvent.name} Contribution Points`,
+    "Total Contribution",
+    selectedMember ? selectedMember.name : null
+  );
 }
 
 function drawChart(totalData, memberData, title, totalLabel, memberLabel) {
@@ -356,9 +662,33 @@ function drawChart(totalData, memberData, title, totalLabel, memberLabel) {
 const memberForm = document.getElementById("member-form");
 if (memberForm) memberForm.addEventListener("submit", saveMember);
 
-displayContributionEvents();
-loadMembers();
+async function initializePage() {
+  await loadAllEvents();
+  await loadMembers();
+  displayContributionEvents();
+}
+
+initializePage();
 
 window.addEventListener("resize", () => {
   selectedContributionEvent ? drawSelectedGraph() : drawActiveGraph();
 });
+
+function closeMemberModal() {
+  const modal = document.getElementById("member-modal");
+  const forms = document.querySelector(".member-modal-forms");
+
+  modal.classList.remove("open", "points-edit-mode");
+
+  if (forms) {
+    forms.classList.remove("editing-points");
+  }
+
+  const memberForm = document.getElementById("member-form");
+  const pointsForm = document.getElementById("member-points-form");
+
+  if (memberForm) memberForm.reset();
+  if (pointsForm) pointsForm.reset();
+
+  editingMemberId = null;
+}

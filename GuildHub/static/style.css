@@ -1603,6 +1603,56 @@ body {
   margin-top: 12px;
 }
 
+.member-modal-forms {
+    display: block;
+    width: 100%;
+}
+
+.member-modal-forms.editing-points {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr;
+    gap: 28px;
+    align-items: stretch;
+}
+
+#member-points-form {
+    display: none;
+}
+
+#member-modal.points-edit-mode .event-modal-content {
+    width: min(1000px, 95vw) !important;
+    max-width: 1000px !important;
+}
+
+.member-modal-forms.editing-points #member-points-form {
+    display: block;
+}
+
+.member-modal-forms > form {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+}
+
+.member-modal-forms form input,
+.member-modal-forms form select {
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 12px;
+}
+
+.point-inputs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+@media (max-width: 800px) {
+    .member-modal-forms.editing-points {
+        grid-template-columns: 1fr;
+    }
+}
 /* LOGIN PAGE */
 
 .login-page {

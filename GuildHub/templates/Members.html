@@ -58,7 +58,6 @@
 
     <div id="member-modal" class="event-modal">
         <div class="event-modal-content">
-
             <div class="event-modal-header">
                 <h2 id="member-modal-title">Add Member</h2>
 
@@ -66,54 +65,98 @@
                     ×
                 </button>
             </div>
+            <div class="member-modal-forms">
+                <form id="member-form">
 
-            <form id="member-form">
+                    <label>Username</label>
+                    <input id="member-username" type="text" required>
 
-                <label>Username</label>
-                <input id="member-username" type="text" required>
+                    <label>Display Name</label>
+                    <input id="member-name" type="text" required>
 
-                <label>Display Name</label>
-                <input id="member-name" type="text" required>
+                    <label>Server</label>
+                    <input id="member-server" type="text">
 
-                <label>Server</label>
-                <input id="member-server" type="text">
+                    <label>Role</label>
+                    <select id="member-role">
+                        <option value="member">Member</option>
+                        <option value="officer">Officer</option>
+                        <option value="leader">Leader</option>
+                    </select>
 
-                <label>Role</label>
-                <select id="member-role">
-                    <option value="member">Member</option>
-                    <option value="officer">Officer</option>
-                    <option value="leader">Leader</option>
-                </select>
+                    <label for="member-image">Member Image</label>
+                    <input
+                        id="member-image"
+                        type="file"
+                        accept="image/png, image/jpeg, image/webp">
 
-                <label for="member-image">Member Image</label>
-                <input
-                    id="member-image"
-                    type="file"
-                    accept="image/png, image/jpeg, image/webp">
+                    <label>Status</label>
+                    <select id="member-status">
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                    </select>
 
-                <label>Status</label>
-                <select id="member-status">
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                </select>
+                    <div class="event-modal-actions">
+                        <button
+                            type="button"
+                            class="modal-cancel"
+                            onclick="closeMemberModal()">
+                            Cancel
+                        </button>
 
-                <div class="event-modal-actions">
-                    <button
-                        type="button"
-                        class="modal-cancel"
-                        onclick="closeMemberModal()">
-                        Cancel
-                    </button>
+                        <button
+                            type="submit"
+                            class="modal-save">
+                            Save Member
+                        </button>
+                    </div>
+                </form>
 
-                    <button
-                        type="submit"
-                        class="modal-save">
-                        Save Member
-                    </button>
-                </div>
+                <form id="member-points-form">
+                    <h3>Edit Points</h3>
 
-            </form>
+                    <label>Active Points</label>
+                    <div class="point-inputs">
+                        <input type="number" class="active-point" min="0" value="0">
+                        <input type="number" class="active-point" min="0" value="0">
+                        <input type="number" class="active-point" min="0" value="0">
+                        <input type="number" class="active-point" min="0" value="0">
+                        <input type="number" class="active-point" min="0" value="0">
+                        <input type="number" class="active-point" min="0" value="0">
+                    </div>
 
+                    <label>Clashfront Points</label>
+                    <div class="point-inputs">
+                        <input type="number" class="clashfront-point" min="0" value="0">
+                        <input type="number" class="clashfront-point" min="0" value="0">
+                        <input type="number" class="clashfront-point" min="0" value="0">
+                        <input type="number" class="clashfront-point" min="0" value="0">
+                        <input type="number" class="clashfront-point" min="0" value="0">
+                        <input type="number" class="clashfront-point" min="0" value="0">
+                    </div>
+
+                    <label>Guild Duel Points</label>
+                    <div class="point-inputs">
+                        <input type="number" class="guild-duel-point" min="0" value="0">
+                        <input type="number" class="guild-duel-point" min="0" value="0">
+                        <input type="number" class="guild-duel-point" min="0" value="0">
+                        <input type="number" class="guild-duel-point" min="0" value="0">
+                        <input type="number" class="guild-duel-point" min="0" value="0">
+                        <input type="number" class="guild-duel-point" min="0" value="0">
+                    </div>
+
+                    <label>Battle Drills Points</label>
+                    <div class="point-inputs">
+                        <input type="number" class="battle-drills-point" min="0" value="0">
+                        <input type="number" class="battle-drills-point" min="0" value="0">
+                        <input type="number" class="battle-drills-point" min="0" value="0">
+                        <input type="number" class="battle-drills-point" min="0" value="0">
+                        <input type="number" class="battle-drills-point" min="0" value="0">
+                        <input type="number" class="battle-drills-point" min="0" value="0">
+                    </div>
+                    <button type="submit" class="modal-save"> Save Points </button>
+                </form>
+            </div>
         </div>
     </div>
 

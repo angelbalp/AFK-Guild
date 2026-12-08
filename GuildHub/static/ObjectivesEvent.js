@@ -67,25 +67,6 @@ const eventData = {
         icon: "images/guild-placeholder.png"
       }
     ],
-
-    contributions: [
-      {
-        name: "Player 1",
-        points: 950
-      },
-      {
-        name: "Player 2",
-        points: 875
-      },
-      {
-        name: "Player 3",
-        points: 820
-      },
-      {
-        name: "Player 4",
-        points: 760
-      }
-    ]
   },
 
   "battle-drills": {
@@ -110,25 +91,6 @@ const eventData = {
         maxHealth: 15000
       }
     ],
-
-    contributions: [
-      {
-        name: "Player 1",
-        points: 950
-      },
-      {
-        name: "Player 2",
-        points: 875
-      },
-      {
-        name: "Player 3",
-        points: 820
-      },
-      {
-        name: "Player 4",
-        points: 760
-      }
-    ]
   },
 
   "guild-duel": {
@@ -137,10 +99,48 @@ const eventData = {
   }
 };
 
-function displayContributions(contributions) {
-  const contributionList = document.getElementById("contribution-list");
+async function loadStoredContributions(modeKey) {
+  const response = await fetch("/api/members");
 
-  contributionList.innerHTML = "";
+  if (!response.ok) {
+    throw new Error("Could not load member contributions");
+  }
+
+  const members = await response.json();
+
+  const pointsProperty = {
+    clashfronts: "clashfrontContributionPoints",
+    "guild-duel": "guildDuelContributionPoints",
+    "battle-drills": "battleDrillsContributionPoints"
+  }[modeKey];
+
+  return members
+    .map((member) => {
+      const points = Array.isArray(member[pointsProperty])
+        ? member[pointsProperty]
+        : [0, 0, 0, 0, 0, 0];
+
+      return {
+        name: member.name,
+        points: Number(points.at(-1) || 0)
+      };
+    })
+    .sort((first, second) => second.points - first.points);
+}
+
+
+function displayContributions(contributions) {
+  const contributionList =
+    document.getElementById("right-content");
+
+  if (!contributionList) {
+    console.error("Contribution container not found.");
+    return;
+  }
+
+  contributionList.innerHTML = `
+    <h3 class="recap-heading">Contribution</h3>
+  `;
 
   contributions.forEach((player) => {
     const playerRow = document.createElement("div");
@@ -148,7 +148,7 @@ function displayContributions(contributions) {
 
     playerRow.innerHTML = `
       <span class="contributor-name">${player.name}</span>
-      <strong>${player.points} pts</strong>
+      <strong>${Number(player.points).toLocaleString()} pts</strong>
     `;
 
     contributionList.appendChild(playerRow);
@@ -163,7 +163,8 @@ async function displayClashfronts(event) {
   eventLayout.classList.remove("guild-duel-layout");
 
   const matchupData = await loadClashfrontMatchups(selectedModeEventId);
-  const participationData = await loadParticipation(selectedModeEventId);
+  const contributionData =
+  await loadStoredContributions("clashfronts");
 
   const leftTitle = document.getElementById("left-panel-title");
   const leftContent = document.getElementById("left-content");
@@ -270,11 +271,6 @@ async function displayClashfronts(event) {
     guildList.appendChild(guildRow);
   });
 
-  const contributionData = participationData.map((player) => ({
-    name: player.member,
-    points: player.contribution
-  }));
-
   displayContributions(contributionData);
 }
 
@@ -286,8 +282,8 @@ async function displayBattleDrills(event) {
   eventLayout.classList.remove("guild-duel-layout");
 
   const drillData = await loadBattleDrills(selectedModeEventId);
-  const participationData = await loadParticipation(selectedModeEventId);
-
+  const contributionData =
+  await loadStoredContributions("battle-drills");
   const leftTitle = document.getElementById("left-panel-title");
   const leftContent = document.getElementById("left-content");
 
@@ -342,11 +338,6 @@ async function displayBattleDrills(event) {
 
     bossList.appendChild(bossCard);
   });
-
-  const contributionData = participationData.map((player) => ({
-    name: player.member,
-    points: player.contribution
-  }));
 
   displayContributions(contributionData);
 }

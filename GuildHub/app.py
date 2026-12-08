@@ -2,6 +2,7 @@ import os
 import shutil
 import sqlite3
 import uuid
+import json
 
 from functools import wraps
 from flask import Flask, render_template, jsonify, request, session, redirect, url_for
@@ -725,6 +726,10 @@ def get_members():
             Users.username,
             Users.server_name,
             Users.image_path,
+            Users.active_points,
+            Users.clashfront_points,
+            Users.guild_duel_points,
+            Users.battle_drills_points,
             GuildRoles.role_name,
             GuildMembers.membership_status,
             GuildMembers.joined_date
@@ -749,7 +754,11 @@ def get_members():
                 or "/static/images/player-placeholder.png",
             "role": row["role_name"],
             "status": row["membership_status"],
-            "joinedDate": row["joined_date"]
+            "joinedDate": row["joined_date"],
+            "activePoints": json.loads(row["active_points"] or "[0,0,0,0,0,0]"),
+            "clashfrontContributionPoints": json.loads(row["clashfront_points"] or "[0,0,0,0,0,0]"),
+            "guildDuelContributionPoints": json.loads(row["guild_duel_points"] or "[0,0,0,0,0,0]"),
+            "battleDrillsContributionPoints": json.loads(row["battle_drills_points"] or "[0,0,0,0,0,0]")
         }
         for row in rows
     ])
@@ -993,7 +1002,65 @@ def delete_member(member_id):
         connection.close()
 
 
+@app.route("/api/members/<int:member_id>/points", methods=["PUT"])
+@login_required
+def update_member_points(member_id):
+    data = request.get_json() or {}
 
+    point_sets = {
+        "active_points": data.get("activePoints"),
+        "clashfront_points": data.get("clashfrontPoints"),
+        "guild_duel_points": data.get("guildDuelPoints"),
+        "battle_drills_points": data.get("battleDrillsPoints")
+    }
+
+    for column, points in point_sets.items():
+        if (
+            not isinstance(points, list)
+            or len(points) != 6
+            or not all(isinstance(point, int) for point in points)
+        ):
+            return jsonify({
+                "error": f"{column} must contain six integers."
+            }), 400
+
+    connection = get_db()
+
+    try:
+        member = connection.execute("""
+            SELECT user_id
+            FROM GuildMembers
+            WHERE guild_member_id = ?
+        """, (member_id,)).fetchone()
+
+        if not member:
+            return jsonify({
+                "error": "Member not found."
+            }), 404
+
+        connection.execute("""
+            UPDATE Users
+            SET active_points = ?,
+                clashfront_points = ?,
+                guild_duel_points = ?,
+                battle_drills_points = ?
+            WHERE user_id = ?
+        """, (
+            json.dumps(point_sets["active_points"]),
+            json.dumps(point_sets["clashfront_points"]),
+            json.dumps(point_sets["guild_duel_points"]),
+            json.dumps(point_sets["battle_drills_points"]),
+            member["user_id"]
+        ))
+
+        connection.commit()
+
+        return jsonify({
+            "message": "Points updated successfully."
+        })
+
+    finally:
+        connection.close()
 
 
 @app.route("/api/objectives")

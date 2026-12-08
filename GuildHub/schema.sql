@@ -8,7 +8,12 @@ CREATE TABLE Users (
     timezone TEXT,
     password_hash TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    image_path TEXT
+    image_path TEXT,
+
+    active_points TEXT NOT NULL DEFAULT '[0,0,0,0,0,0]',
+    clashfront_points TEXT NOT NULL DEFAULT '[0,0,0,0,0,0]',
+    guild_duel_points TEXT NOT NULL DEFAULT '[0,0,0,0,0,0]',
+    battle_drills_points TEXT NOT NULL DEFAULT '[0,0,0,0,0,0]'
 );
 
 CREATE TABLE Guilds (
