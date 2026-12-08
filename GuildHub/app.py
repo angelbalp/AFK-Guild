@@ -339,7 +339,6 @@ def get_events():
 
 @app.route("/api/events", methods=["POST"])
 @edit_required
-@edit_required
 def create_event():
     data = request.get_json()
 
@@ -757,57 +756,58 @@ def get_members():
 
 @app.route("/api/members", methods=["POST"])
 @edit_required
-@edit_required
 def create_member():
-    data = request.get_json()
+    data = request.form
 
-    username = data.get("username")
-    name = data.get("name")
-    server = data.get("server")
+    username = data.get("username", "").strip()
+    name = data.get("name", "").strip()
+    server = data.get("server", "").strip()
     role = data.get("role", "member")
     status = data.get("status", "active")
-    data = request.get_json()
-
-    username = data.get("username")
-    name = data.get("name")
-    server = data.get("server")
-    role = data.get("role", "member")
-    status = data.get("status", "active")
+    image_file = request.files.get("image")
 
     if not username or not name:
-        return jsonify({"error": "Username and name are required"}), 400
+        return jsonify({
+            "error": "Username and name are required."
+        }), 400
 
     connection = get_db()
 
     try:
-        role_row = connection.execute(
-            """
+        role_row = connection.execute("""
             SELECT role_id
             FROM GuildRoles
             WHERE role_name = ?
-            """,
-            (role,)
-        ).fetchone()
+        """, (role,)).fetchone()
 
         if not role_row:
-            return jsonify({"error": "Invalid role"}), 400
+            return jsonify({
+                "error": "Invalid role."
+            }), 400
 
-        cursor = connection.execute(
-            """
+        image_path = None
+
+        if image_file and image_file.filename:
+            image_path = save_member_image(image_file)
+
+        cursor = connection.execute("""
             INSERT INTO Users (
                 username,
                 display_name,
-                server_name
+                server_name,
+                image_path
             )
-            VALUES (?, ?, ?)
-            """,
-            (username, name, server)
-        )
+            VALUES (?, ?, ?, ?)
+        """, (
+            username,
+            name,
+            server,
+            image_path
+        ))
 
         user_id = cursor.lastrowid
 
-        cursor = connection.execute(
-            """
+        cursor = connection.execute("""
             INSERT INTO GuildMembers (
                 guild_id,
                 user_id,
@@ -815,25 +815,23 @@ def create_member():
                 membership_status
             )
             VALUES (?, ?, ?, ?)
-            """,
-            (
-                1,
-                user_id,
-                role_row["role_id"],
-                status
-            )
-        )
+        """, (
+            1,
+            user_id,
+            role_row["role_id"],
+            status
+        ))
 
         member_id = cursor.lastrowid
 
         connection.commit()
 
         return jsonify({
-            "message": "Member created",
+            "message": "Member created successfully.",
             "member_id": member_id
         }), 201
 
-    except sqlite3.IntegrityError as error:
+    except sqlite3.IntegrityError:
         connection.rollback()
 
         return jsonify({
@@ -845,90 +843,93 @@ def create_member():
 
 @app.route("/api/members/<int:member_id>", methods=["PUT"])
 @edit_required
-@edit_required
 def update_member(member_id):
-    data = request.get_json()
+    data = request.form
 
-    username = data.get("username")
-    name = data.get("name")
-    server = data.get("server")
-    role = data.get("role")
-    status = data.get("status")
-    data = request.get_json()
+    username = data.get("username", "").strip()
+    name = data.get("name", "").strip()
+    server = data.get("server", "").strip()
+    role = data.get("role", "member")
+    status = data.get("status", "active")
+    image_file = request.files.get("image")
 
-    username = data.get("username")
-    name = data.get("name")
-    server = data.get("server")
-    role = data.get("role")
-    status = data.get("status")
+    if not username or not name:
+        return jsonify({
+            "error": "Username and name are required."
+        }), 400
 
     connection = get_db()
 
     try:
-        member = connection.execute(
-            """
+        member = connection.execute("""
             SELECT user_id
             FROM GuildMembers
             WHERE guild_member_id = ?
-            """,
-            (member_id,)
-        ).fetchone()
+        """, (member_id,)).fetchone()
 
         if not member:
-            return jsonify({"error": "Member not found"}), 404
+            return jsonify({
+                "error": "Member not found."
+            }), 404
 
-        role_row = connection.execute(
-            """
+        role_row = connection.execute("""
             SELECT role_id
             FROM GuildRoles
             WHERE role_name = ?
-            """,
-            (role,)
-        ).fetchone()
+        """, (role,)).fetchone()
 
         if not role_row:
-            return jsonify({"error": "Invalid role"}), 400
+            return jsonify({
+                "error": "Invalid role."
+            }), 400
 
-        connection.execute(
-            """
-            UPDATE Users
-            SET
-                username = ?,
-                display_name = ?,
-                server_name = ?
-            WHERE user_id = ?
-            """,
-            (
+        if image_file and image_file.filename:
+            image_path = save_member_image(image_file)
+
+            connection.execute("""
+                UPDATE Users
+                SET username = ?,
+                    display_name = ?,
+                    server_name = ?,
+                    image_path = ?
+                WHERE user_id = ?
+            """, (
+                username,
+                name,
+                server,
+                image_path,
+                member["user_id"]
+            ))
+        else:
+            connection.execute("""
+                UPDATE Users
+                SET username = ?,
+                    display_name = ?,
+                    server_name = ?
+                WHERE user_id = ?
+            """, (
                 username,
                 name,
                 server,
                 member["user_id"]
-            )
-        )
+            ))
 
-        connection.execute(
-            """
+        connection.execute("""
             UPDATE GuildMembers
-            SET
-                role_id = ?,
-                membership_status = ?
-                role_id = ?,
+            SET role_id = ?,
                 membership_status = ?
             WHERE guild_member_id = ?
-            """,
-            (
-                role_row["role_id"],
-                status,
-                status,
-                member_id
-            )
-        )
+        """, (
+            role_row["role_id"],
+            status,
+            member_id
+        ))
 
         connection.commit()
 
         return jsonify({
-            "message": "Member updated"
-        })
+            "message": "Member updated successfully."
+        }), 200
 
     except sqlite3.IntegrityError:
         connection.rollback()
@@ -941,7 +942,6 @@ def update_member(member_id):
         connection.close()
 
 @app.route("/api/members/<int:member_id>", methods=["DELETE"])
-@edit_required
 @edit_required
 def delete_member(member_id):
     connection = get_db()
@@ -1179,7 +1179,6 @@ def get_battle_drills(event_id):
 
 @app.route("/api/events/<int:event_id>", methods=["PUT"])
 @edit_required
-@edit_required
 def update_event(event_id):
     data = request.get_json()
 
@@ -1233,7 +1232,6 @@ def update_event(event_id):
     })
 
 @app.route("/api/events/<int:event_id>", methods=["DELETE"])
-@edit_required
 @edit_required
 def delete_event(event_id):
     connection = get_db()
