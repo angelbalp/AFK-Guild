@@ -2,6 +2,7 @@ let objectives = [];
 let allEvents = [];
 let selectedModeEventId = null;
 let editingObjectiveId = null;
+let editingBossId = null;
 
 const clashfrontNodePositions = [
   { left: 10, top: 7 },
@@ -342,7 +343,21 @@ async function displayBattleDrills(event) {
         </div>
       </div>
 
-      <p>${Math.round(healthPercentage)}% remaining</p>
+      <p>${Math.round(healthPercentage)}% completed</p>
+
+      <div class="objective-actions">
+        <button
+          class="event-action-button edit-event-button"
+          onclick="editBoss(${boss.id})">
+          Edit
+        </button>
+
+        <button
+          class="event-action-button delete-event-button"
+          onclick="deleteBoss(${boss.id})">
+          Delete
+        </button>
+      </div>
     `;
 
     bossList.appendChild(bossCard);
@@ -350,6 +365,30 @@ async function displayBattleDrills(event) {
 
   displayContributions(contributionData);
 }
+
+async function editBoss(bossId) {
+  const bosses = await loadBattleDrills(selectedModeEventId);
+
+  const boss = bosses.find(
+    (item) => Number(item.id) === Number(bossId)
+  );
+
+  if (!boss) {
+    return;
+  }
+
+  editingBossId = bossId;
+
+  document.getElementById("boss-name").value = boss.name;
+  document.getElementById("boss-current").value = boss.current;
+  document.getElementById("boss-target").value = boss.target;
+  document.getElementById("boss-status").value = boss.status;
+
+  document
+    .getElementById("boss-modal")
+    .classList.add("open");
+}
+
 
 function displayContributions(contributions) {
   const rightContent = document.getElementById("right-content");
@@ -802,6 +841,7 @@ function openObjectiveModal() {
 }
 
 function openBossModal() {
+  editingBossId = null;
   document.getElementById("boss-name").value = "";
   document.getElementById("boss-current").value = 0;
   document.getElementById("boss-target").value = "";
@@ -816,6 +856,7 @@ function closeBossModal() {
   document
     .getElementById("boss-modal")
     .classList.remove("open");
+  editingBossId = null;
 }
 
 function closeObjectiveModal() {
@@ -842,17 +883,22 @@ document
       status: document.getElementById("boss-status").value
     };
 
+    const url = editingBossId
+      ? `/api/events/${selectedModeEventId}/battle-drills/${editingBossId}`
+      : `/api/events/${selectedModeEventId}/battle-drills`;
+
+    const method = editingBossId
+      ? "PUT"
+      : "POST";
+
     try {
-      const response = await fetch(
-        `/api/events/${selectedModeEventId}/battle-drills`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(bossData)
-        }
-      );
+      const response = await fetch(url, {
+        method: method,
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(bossData)
+      });
 
       const result = await response.json();
 
@@ -870,6 +916,38 @@ document
       alert("Could not add boss.");
     }
   });
+
+async function deleteBoss(bossId) {
+  const confirmed = confirm(
+    "Are you sure you want to delete this boss?"
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      `/api/events/${selectedModeEventId}/battle-drills/${bossId}`,
+      {
+        method: "DELETE"
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      alert(result.error || "Could not delete boss.");
+      return;
+    }
+
+    await displayEventPage();
+
+  } catch (error) {
+    console.error("Error deleting boss:", error);
+    alert("Could not delete boss.");
+  }
+}
 
 document
   .getElementById("objective-form")
