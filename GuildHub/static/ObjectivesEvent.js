@@ -313,7 +313,8 @@ async function displayBattleDrills(event) {
         + Add Boss
       </button>
     </div>
-    <div> id="boss-list" class="boss-list"></div>
+
+    <div id="boss-list" class="boss-list"></div>
   `;
 
   const bossList = document.getElementById("boss-list");
