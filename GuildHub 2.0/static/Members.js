@@ -4,9 +4,9 @@ let selectedContributionEvent = null;
 let editingMemberId = null;
 
 const contributionEvents = [
-  { id: "clashfronts", name: "Clashfronts", image: "/static/images/clashfronts.jpg", weeklyPoints: [5200, 6800, 7600, 8500, 9400, 10800] },
-  { id: "guild-duel", name: "Guild Duel", image: "/static/images/guild-duel.jpg", weeklyPoints: [4300, 5900, 6700, 7900, 8600, 9800] },
-  { id: "battle-drills", name: "Battle Drills", image: "/static/images/battle-drills.jpg", weeklyPoints: [3000, 4100, 5300, 6200, 7500, 8900] }
+  { id: "clashfronts", name: "Clashfronts", image: "/static/images/Battle_Mode_Clashfronts.png", weeklyPoints: [5200, 6800, 7600, 8500, 9400, 10800] },
+  { id: "guild-duel", name: "Guild Duel", image: "/static/images/Battle_Mode_Guild_Duel.png", weeklyPoints: [4300, 5900, 6700, 7900, 8600, 9800] },
+  { id: "battle-drills", name: "Battle Drills", image: "/static/images/Battle_Drill_Mode_Card.png", weeklyPoints: [3000, 4100, 5300, 6200, 7500, 8900] }
 ];
 
 const weeklyActivePoints = [4200, 5600, 7100, 6800, 8300, 9700].map((points, index) => ({
