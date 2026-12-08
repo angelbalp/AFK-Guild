@@ -27,7 +27,7 @@ cd AFK-Guild
 3. Go into the GuildHub 2.0 folder:
 
 ```bash
-cd "GuildHub 2.0"
+cd "GuildHub"
 ```
 
 4. Install the required packages:
@@ -83,7 +83,7 @@ The database contains guild members, events, objectives, participation data, and
 ## Project Structure
 
 ```text
-GuildHub 2.0/
+GuildHub /
 ├── app.py
 ├── guildhub.db
 ├── requirements.txt
