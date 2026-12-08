@@ -12,9 +12,9 @@
     <div class="logo">Guild Hub</div>
 
     <nav class="nav-links">
-      <a href="/" class="nav-button active">Dashboard</a>
+      <a href="/" class="nav-button">Dashboard</a>
       <a href="/events" class="nav-button">Events</a>
-      <a href="/objectives" class="nav-button">Objectives</a>
+      <a href="/objectives" class="nav-button active">Objectives</a>
       <a href="/members" class="nav-button">Members</a>
       <a href="/logout" class="nav-button">Logout</a>
     </nav>
@@ -40,21 +40,26 @@
           <select id="event-instance-select">
           </select>
         </div>
-        <button
-          id="create-objective-button"
-          class="event-action-button create-event-button"
-          onclick="openObjectiveModal()"
-          style="display: none;">
-          + Create Objective
-        </button>
     </section>
 
 
     <div id="event-layout" class="event-layout">
 
     <section id="left-panel" class="event-panel">
-        <h2 id="left-panel-title"></h2>
+
+        <div class="panel-title-row">
+            <h2 id="left-panel-title"></h2>
+
+            <button
+              id="create-objective-button"
+              class="event-action-button create-objective-button"
+              onclick="openObjectiveModal()">
+              + Add Objective
+            </button>
+        </div>
+
         <div id="left-content"></div>
+
     </section>
 
     <section id="middle-panel" class="event-panel">

@@ -671,6 +671,14 @@ body {
 
 /* Map */
 
+.clashfront-map-wrapper {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  aspect-ratio: 340 / 463;
+  margin: 0 auto;
+}
+
 .map-image {
   display: block;
   width: 100%;
@@ -678,6 +686,51 @@ body {
   object-fit: contain;
   border-radius: 10px;
   background: rgba(220, 227, 232, 0.6);
+}
+
+.clashfront-map-wrapper .map-image {
+  height: 100%;
+  object-fit: cover;
+}
+
+.clashfront-map-nodes {
+  position: absolute;
+  inset: 0;
+}
+
+.clashfront-map-node {
+  position: absolute;
+  width: 32px;
+  height: 27px;
+  padding: 0 2px;
+  transform: translate(-50%, -50%);
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  border-radius: 7px;
+  background: rgba(71, 85, 105, 0.9);
+  color: transparent;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.clashfront-map-node:focus {
+  outline: 3px solid rgba(255, 255, 255, 0.9);
+  outline-offset: 2px;
+}
+
+.clashfront-map-node.node-red {
+  background: #dc2626;
+}
+
+.clashfront-map-node.node-yellow {
+  background: #facc15;
+}
+
+.clashfront-map-node.node-blue {
+  background: #2563eb;
+}
+
+.clashfront-map-node.node-purple {
+  background: #9333ea;
 }
 
 /* Clashfronts */
@@ -1650,4 +1703,38 @@ body {
 
   color: #b91c1c;
   text-align: center;
+}
+
+/* Guild Duel add objective button */
+
+.panel-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.panel-title-row h2 {
+  margin: 0;
+}
+
+.create-objective-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 9px 16px;
+
+  border: none;
+  border-radius: 8px;
+
+  background: #2584d8;
+  color: white;
+
+  font-size: 14px;
+  font-weight: 600;
+
+  cursor: pointer;
+  white-space: nowrap;
 }

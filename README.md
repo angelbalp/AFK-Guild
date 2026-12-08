@@ -2,6 +2,8 @@
 
 GuildHub is a Flask and SQLite web application designed to help manage AFK Journey guild events, members, objectives, and event progress.
 
+Website: https://afk-guild-production.up.railway.app/
+
 ## Requirements
 
 Make sure you have the following installed:

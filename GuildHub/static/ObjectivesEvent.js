@@ -3,6 +3,47 @@ let allEvents = [];
 let selectedModeEventId = null;
 let editingObjectiveId = null;
 
+const clashfrontNodePositions = [
+  { left: 10, top: 7 },
+  { left: 50, top: 7 },
+  { left: 90, top: 7 },
+  { left: 10, top: 25 },
+  { left: 50, top: 25 },
+  { left: 90, top: 25 },
+  { left: 50, top: 50 },
+  { left: 10, top: 72 },
+  { left: 50, top: 72 },
+  { left: 90, top: 72 },
+  { left: 10, top: 96 },
+  { left: 50, top: 96 },
+  { left: 90, top: 96 }
+];
+
+function createClashfrontMapNodes() {
+  return clashfrontNodePositions.map((position, index) => `
+    <select
+      class="clashfront-map-node"
+      data-node-index="${index + 1}"
+      aria-label="Clashfront map node ${index + 1}"
+      style="left: ${position.left}%; top: ${position.top}%;"
+    >
+      <option value="">-</option>
+      <option value="red">Red</option>
+      <option value="yellow">Yellow</option>
+      <option value="blue">Blue</option>
+      <option value="purple">Purple</option>
+    </select>
+  `).join("");
+}
+
+function updateClashfrontNodeColor(node) {
+  node.classList.remove("node-red", "node-yellow", "node-blue", "node-purple");
+
+  if (node.value) {
+    node.classList.add(`node-${node.value}`);
+  }
+}
+
 const eventData = {
   clashfronts: {
     name: "Clashfronts",
@@ -137,12 +178,21 @@ async function displayClashfronts(event) {
   rightTitle.textContent = "Contribution";
 
   leftContent.innerHTML = `
-    <img
-      class="map-image"
-      src="/static/images/clashfronts-map.png"
-      alt="${event.name} map"
-    >
+    <div class="clashfront-map-wrapper">
+      <img
+        class="map-image"
+        src="/static/images/clashfronts-map.png"
+        alt="${event.name} map"
+      >
+      <div class="clashfront-map-nodes">
+        ${createClashfrontMapNodes()}
+      </div>
+    </div>
   `;
+
+  document.querySelectorAll(".clashfront-map-node").forEach((node) => {
+    node.addEventListener("change", () => updateClashfrontNodeColor(node));
+  });
 
   const guildTotal = matchupData.reduce(
     (total, matchup) => total + Number(matchup.guildScore || 0),
@@ -328,7 +378,6 @@ async function displayGuildDuel(event) {
 
   const crestData = await loadCrests(selectedModeEventId);
   const phaseData = await loadPhases(selectedModeEventId);
-  const teamData = await loadTeams(selectedModeEventId);
   const targetData = await loadTargets(selectedModeEventId);
   const resultData = await loadResults(selectedModeEventId);
 
@@ -340,7 +389,7 @@ async function displayGuildDuel(event) {
   const rightTitle = document.getElementById("right-panel-title");
   const rightContent = document.getElementById("right-content");
 
-  leftTitle.textContent = "Mission List";
+  leftTitle.textContent = "Objective List";
   rightTitle.textContent = "Last Recap";
 
   leftContent.innerHTML = "";
@@ -415,16 +464,7 @@ async function displayGuildDuel(event) {
 
     <div id="duel-contribution-list"></div>
 
-    <h3 class="recap-heading">Teams</h3>
-
-    <div class="mission-card">
-      ${teamData.length > 0
-        ? teamData.map((team) => `
-            <p>${team.name} · ${team.status}</p>
-          `).join("")
-        : "<p>No teams found.</p>"
-      }
-    </div>
+    
 
     <h3 class="recap-heading">Targets</h3>
 
@@ -775,7 +815,7 @@ document
     event.preventDefault();
 
     const objectiveData = {
-      eventId: 3,
+      eventId: selectedModeEventId,
       title: document.getElementById("objective-name").value,
       description:
         document.getElementById("objective-description").value,
