@@ -742,7 +742,7 @@ def get_members():
         ORDER BY 
             CASE GuildRoles.role_name
                 WHEN 'leader' THEN 1
-                WHEN 'Officer' THEN 2
+                WHEN 'officer' THEN 2
                 WHEN 'member' THEN 3
                 ELSE 4
             END,
