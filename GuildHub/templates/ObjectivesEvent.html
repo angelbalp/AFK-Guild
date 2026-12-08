@@ -145,6 +145,69 @@
     </div>
   </div>
 
+  <div id="boss-modal" class="event-modal">
+    <div class="event-modal-content">
+
+      <div class="event-modal-header">
+        <h2>Add Boss</h2>
+
+        <button type="button" onclick="closeBossModal()">
+          ×
+        </button>
+      </div>
+
+      <form id="boss-form">
+
+        <label>Boss Name</label>
+        <input
+          id="boss-name"
+          type="text"
+          required
+        >
+
+        <label>Current Health</label>
+        <input
+          id="boss-current"
+          type="number"
+          min="0"
+          value="0"
+          required
+        >
+
+        <label>Max Health</label>
+        <input
+          id="boss-target"
+          type="number"
+          min="1"
+          required
+        >
+
+        <label>Status</label>
+        <select id="boss-status">
+          <option value="active">Active</option>
+          <option value="completed">Completed</option>
+        </select>
+
+        <div class="event-modal-actions">
+          <button
+            type="button"
+            class="modal-cancel"
+            onclick="closeBossModal()">
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            class="modal-save">
+            Add Boss
+          </button>
+        </div>
+
+      </form>
+
+    </div>
+  </div>
+
   <script src="{{ url_for('static', filename='ObjectivesEvent.js') }}"></script>
 </body>
 </html>

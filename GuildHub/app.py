@@ -1251,6 +1251,114 @@ def get_battle_drills(event_id):
 
     return jsonify(drills)
 
+@app.route("/api/events/<int:event_id>/battle-drills", methods=["POST"])
+@edit_required
+def create_battle_drill(event_id):
+    data = request.get_json()
+
+    name = data.get("name")
+    current = data.get("current", 0)
+    target = data.get("target")
+    status = data.get("status", "active")
+
+    if not name or target is None:
+        return jsonify({
+            "error": "Boss name and target health are required."
+        }), 400
+
+    connection = get_db()
+
+    cursor = connection.execute(
+        """
+        INSERT INTO BattleDrills (
+            event_id,
+            drill_name,
+            current_value,
+            target_value,
+            drill_status
+        )
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (
+            event_id,
+            name,
+            current,
+            target,
+            status
+        )
+    )
+
+    connection.commit()
+    drill_id = cursor.lastrowid
+    connection.close()
+
+    return jsonify({
+        "message": "Boss created successfully",
+        "id": drill_id
+    }), 201
+
+
+@app.route(
+    "/api/events/<int:event_id>/battle-drills/<int:drill_id>",
+    methods=["PUT"]
+)
+@edit_required
+def update_battle_drill(event_id, drill_id):
+    data = request.get_json()
+
+    connection = get_db()
+
+    connection.execute("""
+        UPDATE BattleDrills
+        SET
+            drill_name = ?,
+            current_value = ?,
+            target_value = ?,
+            drill_status = ?
+        WHERE drill_id = ?
+          AND event_id = ?
+    """, (
+        data["name"],
+        data.get("current", 0),
+        data["target"],
+        data.get("status", "active"),
+        drill_id,
+        event_id
+    ))
+
+    connection.commit()
+    connection.close()
+
+    return jsonify({
+        "message": "Boss updated successfully"
+    })
+
+@app.route(
+    "/api/events/<int:event_id>/battle-drills/<int:drill_id>",
+    methods=["DELETE"]
+)
+@edit_required
+def delete_battle_drill(event_id, drill_id):
+    connection = get_db()
+
+    connection.execute("""
+        DELETE FROM BattleDrills
+        WHERE drill_id = ?
+          AND event_id = ?
+    """, (
+        drill_id,
+        event_id
+    ))
+
+    connection.commit()
+    connection.close()
+
+    return jsonify({
+        "message": "Boss deleted successfully"
+    })
+
+
+
 @app.route("/api/events/<int:event_id>", methods=["PUT"])
 @edit_required
 def update_event(event_id):
