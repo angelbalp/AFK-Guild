@@ -739,7 +739,14 @@ def get_members():
         JOIN GuildRoles
             ON GuildMembers.role_id = GuildRoles.role_id
         WHERE GuildMembers.guild_id = 1
-        ORDER BY Users.display_name
+        ORDER BY 
+            CASE GuildRoles.role_name
+                WHEN 'leader' THEN 1
+                WHEN 'officer' THEN 2
+                WHEN 'member' THEN 3
+                ELSE 4
+            END,
+            Users.display_name
     """).fetchall()
 
     connection.close()
