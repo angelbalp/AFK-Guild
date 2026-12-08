@@ -73,7 +73,7 @@ const eventData = {
   "battle-drills": {
     name: "Battle Drills",
     duration: "11/9 ~ 11/10",
-    mapImage: "images/battle-drills-map.png",
+    mapImage: "/static/images/battle-drills-map.png",
 
     bosses: [
       {
