@@ -505,16 +505,6 @@ async function displayGuildDuel(event) {
 
     
 
-    <h3 class="recap-heading">Targets</h3>
-
-    <div class="mission-card">
-      ${targetData.length > 0
-        ? targetData.map((target) => `
-            <p>${target.name} · ${target.status}</p>
-          `).join("")
-        : "<p>No targets found.</p>"
-      }
-    </div>
 
     <h3 class="recap-heading">Results</h3>
 
