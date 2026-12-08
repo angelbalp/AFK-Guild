@@ -519,6 +519,12 @@ async function displayEventPage() {
 
   const modeKey = parameters.get("event");
 
+  const objectiveButton =
+    document.getElementById("create-objective-button");
+
+  objectiveButton.style.display =
+    modeKey === "guild-duel" ? "inline-flex" : "none";
+
   const selectedEvent = eventData[modeKey];
 
   if (!selectedEvent) {
