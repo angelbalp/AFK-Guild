@@ -328,7 +328,6 @@ async function displayGuildDuel(event) {
 
   const crestData = await loadCrests(selectedModeEventId);
   const phaseData = await loadPhases(selectedModeEventId);
-  const teamData = await loadTeams(selectedModeEventId);
   const targetData = await loadTargets(selectedModeEventId);
   const resultData = await loadResults(selectedModeEventId);
 
@@ -340,7 +339,7 @@ async function displayGuildDuel(event) {
   const rightTitle = document.getElementById("right-panel-title");
   const rightContent = document.getElementById("right-content");
 
-  leftTitle.textContent = "Mission List";
+  leftTitle.textContent = "Objective List";
   rightTitle.textContent = "Last Recap";
 
   leftContent.innerHTML = "";
@@ -415,16 +414,7 @@ async function displayGuildDuel(event) {
 
     <div id="duel-contribution-list"></div>
 
-    <h3 class="recap-heading">Teams</h3>
-
-    <div class="mission-card">
-      ${teamData.length > 0
-        ? teamData.map((team) => `
-            <p>${team.name} · ${team.status}</p>
-          `).join("")
-        : "<p>No teams found.</p>"
-      }
-    </div>
+    
 
     <h3 class="recap-heading">Targets</h3>
 
@@ -775,7 +765,7 @@ document
     event.preventDefault();
 
     const objectiveData = {
-      eventId: 3,
+      eventId: selectedModeEventId,
       title: document.getElementById("objective-name").value,
       description:
         document.getElementById("objective-description").value,
