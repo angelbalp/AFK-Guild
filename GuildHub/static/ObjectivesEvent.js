@@ -131,17 +131,15 @@ async function loadStoredContributions(modeKey) {
 
 
 function displayContributions(contributions) {
-  const contributionList =
-    document.getElementById("right-content");
+  const rightContent = document.getElementById("right-content");
 
-  if (!contributionList) {
-    console.error("Contribution container not found.");
-    return;
-  }
-
-  contributionList.innerHTML = `
+  rightContent.innerHTML = `
     <h3 class="recap-heading">Contribution</h3>
+    <div id="contribution-list" class="contribution-list-scroll"></div>
   `;
+
+  const contributionList =
+    document.getElementById("contribution-list");
 
   contributions.forEach((player) => {
     const playerRow = document.createElement("div");
@@ -387,25 +385,6 @@ async function editBoss(bossId) {
   document
     .getElementById("boss-modal")
     .classList.add("open");
-}
-
-
-function displayContributions(contributions) {
-  const rightContent = document.getElementById("right-content");
-
-  rightContent.innerHTML = "";
-
-  contributions.forEach((player) => {
-    const playerRow = document.createElement("div");
-    playerRow.className = "contribution-row";
-
-    playerRow.innerHTML = `
-      <span class="contributor-name">${player.name}</span>
-      <strong>${player.points} pts</strong>
-    `;
-
-    rightContent.appendChild(playerRow);
-  });
 }
 
 async function displayGuildDuel(event) {
