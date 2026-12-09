@@ -200,32 +200,7 @@ async function displayClashfronts(event) {
   );
 
   middleContent.innerHTML = `
-    <div class="clashfront-controls">
-
-      <div class="clashfront-selector-group">
-        <h3>Game</h3>
-
-        <div class="selector-buttons">
-          <button class="selector-button">1</button>
-          <button class="selector-button">2</button>
-          <button class="selector-button active">3</button>
-          <button class="selector-button">4</button>
-        </div>
-      </div>
-
-      <div class="clashfront-selector-group">
-        <h3>Round</h3>
-
-        <div class="selector-buttons">
-          <button class="selector-button">1</button>
-          <button class="selector-button">2</button>
-          <button class="selector-button active">3</button>
-          <button class="selector-button">4</button>
-          <button class="selector-button">5</button>
-        </div>
-      </div>
-
-    </div>
+    
 
     <div class="clashfront-tally">
       <h3>Current Tally</h3>
@@ -522,6 +497,12 @@ async function displayEventPage() {
     new URLSearchParams(window.location.search);
 
   const modeKey = parameters.get("event");
+
+  const objectiveButton =
+    document.getElementById("create-objective-button");
+
+  objectiveButton.style.display =
+    modeKey === "guild-duel" ? "inline-flex" : "none";
 
   const selectedEvent = eventData[modeKey];
 
