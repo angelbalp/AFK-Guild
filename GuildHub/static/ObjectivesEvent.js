@@ -100,7 +100,26 @@ const eventData = {
   }
 };
 
-async function loadStoredContributions(modeKey) {
+function getEventPointIndex(modeKey, eventId) {
+  const modeNames = {
+    clashfronts: "Clashfronts",
+    "guild-duel": "Guild Duel",
+    "battle-drills": "Battle Drills"
+  };
+
+  const latestSixEvents = allEvents
+    .filter((event) => event.type === modeNames[modeKey])
+    .sort((first, second) =>
+      first.start.localeCompare(second.start)
+    )
+    .slice(-6);
+
+  return latestSixEvents.findIndex(
+    (event) => Number(event.id) === Number(eventId)
+  );
+}
+
+async function loadStoredContributions(modeKey, eventId) {
   const response = await fetch("/api/members");
 
   if (!response.ok) {
@@ -115,6 +134,8 @@ async function loadStoredContributions(modeKey) {
     "battle-drills": "battleDrillsContributionPoints"
   }[modeKey];
 
+  const pointIndex = getEventPointIndex(modeKey, eventId);
+
   return members
     .map((member) => {
       const points = Array.isArray(member[pointsProperty])
@@ -123,12 +144,13 @@ async function loadStoredContributions(modeKey) {
 
       return {
         name: member.name,
-        points: Number(points.at(-1) || 0)
+        points: pointIndex >= 0
+          ? Number(points[pointIndex] || 0)
+          : 0
       };
     })
     .sort((first, second) => second.points - first.points);
 }
-
 
 function displayContributions(contributions) {
   const rightContent = document.getElementById("right-content");
@@ -163,7 +185,7 @@ async function displayClashfronts(event) {
 
   const matchupData = await loadClashfrontMatchups(selectedModeEventId);
   const contributionData =
-  await loadStoredContributions("clashfronts");
+  await loadStoredContributions("clashfronts", selectedModeEventId);
 
   const leftTitle = document.getElementById("left-panel-title");
   const leftContent = document.getElementById("left-content");
@@ -257,7 +279,7 @@ async function displayBattleDrills(event) {
 
   const drillData = await loadBattleDrills(selectedModeEventId);
   const contributionData =
-  await loadStoredContributions("battle-drills");
+  await loadStoredContributions("battle-drills", selectedModeEventId);
   const leftTitle = document.getElementById("left-panel-title");
   const leftContent = document.getElementById("left-content");
 
@@ -369,7 +391,9 @@ async function displayGuildDuel(event) {
   middlePanel.style.display = "none";
   eventLayout.classList.add("guild-duel-layout");
 
-  const crestData = await loadCrests(selectedModeEventId);
+  const contributionData =
+  await loadStoredContributions(
+    "guild-duel",selectedModeEventId);
   const phaseData = await loadPhases(selectedModeEventId);
   const targetData = await loadTargets(selectedModeEventId);
   const resultData = await loadResults(selectedModeEventId);
@@ -439,54 +463,40 @@ async function displayGuildDuel(event) {
     };
   }
 
-
-  
-
-  const totalCrests = crestData.reduce(
-    (total, member) => total + Number(member.balance || 0),
+  const totalContributionPoints = contributionData.reduce(
+    (total, member) => total + Number(member.points || 0),
     0
   );
 
   rightContent.innerHTML = `
     <div class="recap-resource">
-      <span>Total Crests</span>
-      <strong>${totalCrests.toLocaleString()} Crests</strong>
+      <span>Total Contribution</span>
+      <strong>
+        ${totalContributionPoints.toLocaleString()} pts
+      </strong>
     </div>
 
     <h3 class="recap-heading">Contribution</h3>
 
-    <div id="duel-contribution-list"></div>
-
-    
-
-
-    <h3 class="recap-heading">Results</h3>
-
-    <div class="mission-card">
-      ${resultData.length > 0
-        ? resultData.map((result) => `
-            <p>
-              ${result.member} ·
-              ${Number(result.damage).toLocaleString()} damage ·
-              ${Number(result.score).toLocaleString()} score
-            </p>
-          `).join("")
-        : "<p>No results found.</p>"
-      }
+    <div
+      id="duel-contribution-list"
+      class="contribution-list-scroll">
     </div>
   `;
 
   const contributionList =
     document.getElementById("duel-contribution-list");
 
-  crestData.forEach((player) => {
+  contributionData.forEach((player) => {
     const contributionRow = document.createElement("div");
     contributionRow.className = "contribution-row";
 
-    contributionRow.innerHTML = `
-      <span>${player.member}</span>
-      <strong>${Number(player.balance).toLocaleString()} Crests</strong>
-    `;
+  contributionRow.innerHTML = `
+    <span>${player.name}</span>
+    <strong>
+      ${Number(player.points).toLocaleString()} pts
+    </strong>
+  `;
 
     contributionList.appendChild(contributionRow);
   });
